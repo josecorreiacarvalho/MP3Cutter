@@ -1,10 +1,5 @@
 import { useRef, useState } from "react";
-import {
-  PanResponder,
-  StyleSheet,
-  View,
-  Text,
-} from "react-native";
+import { PanResponder, StyleSheet, View, Text } from "react-native";
 
 type Props = {
   ondas: number[];
@@ -12,6 +7,9 @@ type Props = {
   inicio: number;
   fim: number;
   posicao: number;
+  fadeIn?: number;
+  fadeOut?: number;
+  volume?: number;
   onInicioChange: (valor: number) => void;
   onFimChange: (valor: number) => void;
   onArrastando?: (valor: boolean) => void;
@@ -24,6 +22,9 @@ export default function AudioWaveform(props: Props) {
     inicio,
     fim,
     posicao,
+    fadeIn = 0,
+    fadeOut = 0,
+    volume = 1,
   } = props;
 
   const [largura, setLargura] = useState(0);
@@ -49,25 +50,18 @@ export default function AudioWaveform(props: Props) {
 
         if (atual.largura <= 0 || atual.duracao <= 0) return;
 
-        const deslocamento =
-          (gesto.dx / atual.largura) * atual.duracao;
+        const deslocamento = (gesto.dx / atual.largura) * atual.duracao;
 
         const valor = valorInicial + deslocamento;
         const minimo = Math.min(0.1, atual.duracao);
 
         if (tipo === "inicio") {
           atual.onInicioChange(
-            Math.max(
-              0,
-              Math.min(valor, atual.fim - minimo)
-            )
+            Math.max(0, Math.min(valor, atual.fim - minimo)),
           );
         } else {
           atual.onFimChange(
-            Math.min(
-              atual.duracao,
-              Math.max(valor, atual.inicio + minimo)
-            )
+            Math.min(atual.duracao, Math.max(valor, atual.inicio + minimo)),
           );
         }
       },
@@ -82,21 +76,14 @@ export default function AudioWaveform(props: Props) {
     });
   }
 
-  const marcadorInicio = useRef(
-    criarMarcador("inicio")
-  ).current;
+  const marcadorInicio = useRef(criarMarcador("inicio")).current;
 
-  const marcadorFim = useRef(
-    criarMarcador("fim")
-  ).current;
+  const marcadorFim = useRef(criarMarcador("fim")).current;
 
   function percentual(valor: number) {
     if (duracao <= 0) return 0;
 
-    return Math.max(
-      0,
-      Math.min(100, (valor / duracao) * 100)
-    );
+    return Math.max(0, Math.min(100, (valor / duracao) * 100));
   }
 
   const inicioPct = percentual(inicio);
@@ -107,14 +94,10 @@ export default function AudioWaveform(props: Props) {
     <View style={styles.container}>
       <View
         style={styles.grafico}
-        onLayout={(evento) =>
-          setLargura(evento.nativeEvent.layout.width)
-        }
+        onLayout={(evento) => setLargura(evento.nativeEvent.layout.width)}
       >
         {ondas.length === 0 ? (
-          <Text style={styles.mensagem}>
-            Ondas sonoras indisponíveis
-          </Text>
+          <Text style={styles.mensagem}>Ondas sonoras indisponíveis</Text>
         ) : (
           <>
             <View
@@ -123,42 +106,48 @@ export default function AudioWaveform(props: Props) {
                 styles.selecao,
                 {
                   left: `${inicioPct}%`,
-                  width: `${Math.max(
-                    0,
-                    fimPct - inicioPct
-                  )}%`,
+                  width: `${Math.max(0, fimPct - inicioPct)}%`,
                 },
               ]}
             />
 
-            <View
-              style={styles.ondas}
-              pointerEvents="none"
-            >
+            <View style={styles.ondas} pointerEvents="none">
               {ondas.map((amplitude, index) => {
-                const tempo =
-                  ((index + 0.5) / ondas.length) *
-                  duracao;
+                const tempo = ((index + 0.5) / ondas.length) * duracao;
 
-                const selecionado =
-                  tempo >= inicio && tempo <= fim;
+                const selecionado = tempo >= inicio && tempo <= fim;
+
+                let ganho = 1;
+
+                if (selecionado) {
+                  const tempoInicio = tempo - inicio;
+                  const tempoFim = fim - tempo;
+
+                  const ganhoFadeIn =
+                    fadeIn > 0 ? Math.min(1, tempoInicio / fadeIn) : 1;
+
+                  const ganhoFadeOut =
+                    fadeOut > 0 ? Math.min(1, tempoFim / fadeOut) : 1;
+
+                  ganho =
+                    Math.max(0, ganhoFadeIn) *
+                    Math.max(0, ganhoFadeOut) *
+                    volume;
+                }
+
+                const amplitudeFinal = Math.max(
+                  0,
+                  Math.min(1, amplitude * ganho),
+                );
 
                 return (
-                  <View
-                    key={index}
-                    style={styles.coluna}
-                  >
+                  <View key={index} style={styles.coluna}>
                     <View
                       style={[
                         styles.barra,
                         {
-                          height: Math.max(
-                            2,
-                            Math.min(1, amplitude) * 95
-                          ),
-                          backgroundColor: selecionado
-                            ? "#38BDF8"
-                            : "#475569",
+                          height: Math.max(1, amplitudeFinal * 95),
+                          backgroundColor: selecionado ? "#38BDF8" : "#475569",
                         },
                       ]}
                     />
@@ -169,18 +158,12 @@ export default function AudioWaveform(props: Props) {
 
             <View
               pointerEvents="none"
-              style={[
-                styles.posicao,
-                { left: `${posicaoPct}%` },
-              ]}
+              style={[styles.posicao, { left: `${posicaoPct}%` }]}
             />
 
             <View
               {...marcadorInicio.panHandlers}
-              style={[
-                styles.areaMarcador,
-                { left: `${inicioPct}%` },
-              ]}
+              style={[styles.areaMarcador, { left: `${inicioPct}%` }]}
             >
               <View style={styles.marcador}>
                 <View style={styles.alca}>
@@ -192,10 +175,7 @@ export default function AudioWaveform(props: Props) {
 
             <View
               {...marcadorFim.panHandlers}
-              style={[
-                styles.areaMarcador,
-                { left: `${fimPct}%` },
-              ]}
+              style={[styles.areaMarcador, { left: `${fimPct}%` }]}
             >
               <View style={styles.marcador}>
                 <View style={styles.alca}>

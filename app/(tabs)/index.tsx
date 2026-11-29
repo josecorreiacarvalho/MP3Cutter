@@ -91,13 +91,11 @@ export default function HomeScreen() {
           </View>
         </Pressable>
 
-        {/* Meus recortes */}
-        <Pressable
-          style={styles.card}
-          onPress={() =>
-            Alert.alert("Meus recortes", "Em desenvolvimento.")
-          }
-        >
+       {/* Meus recortes */}
+<Pressable
+  style={styles.card}
+  onPress={() => router.push("/recortes")}
+>
           <View style={styles.icone}>
             <Ionicons
               name="folder-open-outline"

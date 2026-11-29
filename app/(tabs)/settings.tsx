@@ -1,7 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useEffect, useState } from "react";
 import {
+  Alert,
   Image,
   ImageBackground,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,7 +12,54 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import {
+  obterPasta,
+  escolherPasta,
+  nomePasta,
+} from "../../armazenamento";
+
 export default function SettingsScreen() {
+  const [pasta, setPasta] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+
+  useEffect(() => {
+    obterPasta()
+      .then(setPasta)
+      .catch(() => {
+        Alert.alert(
+          "Atenção",
+          "Não foi possível carregar a pasta."
+        );
+      });
+  }, []);
+
+  async function configurarPasta(criar: boolean) {
+    if (ocupado) return;
+
+    setOcupado(true);
+
+    try {
+      const resultado = await escolherPasta(criar);
+
+      if (resultado) {
+        setPasta(resultado);
+
+        Alert.alert(
+          "Pasta configurada",
+          "Os recortes serão salvos nesta pasta."
+        );
+      }
+    } catch (erro) {
+      Alert.alert(
+        "Atenção",
+        "Não foi possível configurar a pasta.\n" +
+          String(erro)
+      );
+    } finally {
+      setOcupado(false);
+    }
+  }
+
   return (
     <ImageBackground
       source={require("../../assets/images/mp3-fundo.png")}
@@ -29,23 +79,91 @@ export default function SettingsScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.conteudo}
         >
-          {/* Preferências */}
+          {/* Pasta de armazenamento */}
           <View style={styles.card}>
             <View style={styles.cabecalho}>
               <Ionicons
-                name="options-outline"
+                name="folder-open-outline"
                 size={26}
                 color="#38BDF8"
               />
 
               <Text style={styles.subtitulo}>
-                Preferências
+                Pasta de armazenamento
               </Text>
             </View>
 
             <Text style={styles.descricao}>
-              Configurações de edição e exportação de áudio.
+              Local onde serão salvos os áudios recortados.
             </Text>
+
+            <View style={styles.pastaCard}>
+              <Ionicons
+                name="folder"
+                size={32}
+                color="#38BDF8"
+              />
+
+              <View style={styles.dados}>
+                <Text style={styles.nome}>
+                  {pasta
+                    ? nomePasta(pasta)
+                    : "Nenhuma pasta configurada"}
+                </Text>
+
+                <Text style={styles.descricao}>
+                  {pasta
+                    ? "Pasta de destino"
+                    : "Escolha onde salvar seus áudios"}
+                </Text>
+              </View>
+            </View>
+
+            <Pressable
+              style={styles.botao}
+              disabled={ocupado}
+              onPress={() => configurarPasta(true)}
+            >
+              <Ionicons
+                name="folder-open-outline"
+                size={21}
+                color="#FFFFFF"
+              />
+
+              <Text style={styles.textoBotao}>
+                Criar pasta MP3Cutter
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={styles.botaoSecundario}
+              disabled={ocupado}
+              onPress={() => configurarPasta(false)}
+            >
+              <Ionicons
+                name="swap-horizontal-outline"
+                size={21}
+                color="#38BDF8"
+              />
+
+              <Text style={styles.textoSecundario}>
+                {pasta ? "Alterar pasta" : "Escolher pasta"}
+              </Text>
+            </Pressable>
+
+            {pasta && (
+              <View style={styles.status}>
+                <Ionicons
+                  name="checkmark-circle"
+                  size={19}
+                  color="#4ADE80"
+                />
+
+                <Text style={styles.descricao}>
+                  Salvamento automático configurado
+                </Text>
+              </View>
+            )}
           </View>
 
           {/* Sobre o aplicativo */}
@@ -75,17 +193,6 @@ export default function SettingsScreen() {
 
           {/* Desenvolvimento */}
           <View style={styles.card}>
-            <View style={styles.cabecalho}>
-              <Ionicons
-                name="code-slash-outline"
-                size={26}
-                color="#38BDF8"
-              />
-
-              <Text style={styles.subtitulo}>
-                Desenvolvimento
-              </Text>
-            </View>
 
             <View style={styles.desenvolvedor}>
               <View style={styles.dados}>
@@ -145,8 +252,8 @@ const styles = StyleSheet.create({
   },
 
   conteudo: {
-    gap: 14,
-    paddingBottom: 100,
+    gap: 10,
+    paddingBottom: 15,
   },
 
   card: {
@@ -154,18 +261,19 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     borderWidth: 1,
     borderColor: "rgba(56, 189, 248, 0.35)",
-    padding: 18,
-    gap: 8,
+    padding: 11,
+    gap: 5,
   },
 
   cabecalho: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    marginBottom: 5,
+    gap: 8,
+    marginBottom: 2,
   },
 
   subtitulo: {
+    flexShrink: 1,
     fontFamily: "Poppins_600SemiBold",
     fontSize: 17,
     color: "#E2E8F0",
@@ -187,6 +295,59 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins_500Medium",
     fontSize: 12,
     color: "#38BDF8",
+  },
+
+pastaCard: {
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 8,
+  paddingVertical: 5,
+  paddingHorizontal: 10,
+  marginVertical: 2,
+  borderRadius: 13,
+  backgroundColor: "rgba(7, 17, 31, 0.45)",
+  borderWidth: 1,
+  borderColor: "rgba(56, 189, 248, 0.25)",
+},
+
+  botao: {
+    backgroundColor: "#0369A1",
+    borderRadius: 13,
+    paddingVertical: 5,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+
+  textoBotao: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 13,
+    color: "#FFFFFF",
+  },
+
+  botaoSecundario: {
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: "rgba(56, 189, 248, 0.45)",
+    paddingVertical: 3,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+
+  textoSecundario: {
+    fontFamily: "Poppins_500Medium",
+    fontSize: 13,
+    color: "#38BDF8",
+  },
+
+  status: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    marginTop: 5,
   },
 
   desenvolvedor: {

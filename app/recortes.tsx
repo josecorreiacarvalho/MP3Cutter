@@ -1,0 +1,374 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+import * as FileSystem from "expo-file-system/legacy";
+import * as Sharing from "expo-sharing";
+import { useCallback, useState } from "react";
+import {
+  Alert,
+  ImageBackground,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { listarRecortes } from "../armazenamento";
+
+export default function RecortesScreen() {
+  const router = useRouter();
+
+  const [arquivos, setArquivos] = useState<string[]>([]);
+  const [selecionado, setSelecionado] = useState<string | null>(null);
+  const [carregando, setCarregando] = useState(true);
+
+  const player = useAudioPlayer(null);
+  const status = useAudioPlayerStatus(player);
+
+  function nomeArquivo(uri: string) {
+    const caminho = decodeURIComponent(uri);
+    return caminho.split("/").pop()?.split(":").pop() || "Áudio";
+  }
+
+  async function carregar() {
+    setCarregando(true);
+
+    try {
+      setArquivos(await listarRecortes());
+    } catch (e) {
+      Alert.alert("Erro", String(e));
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  useFocusEffect(
+    useCallback(() => {
+      carregar();
+
+      return () => {
+        player.pause();
+      };
+    }, [player])
+  );
+
+  function reproduzir(uri: string) {
+    try {
+      if (selecionado === uri) {
+        if (status.playing) {
+          player.pause();
+        } else {
+          player.play();
+        }
+      } else {
+        player.replace({ uri });
+        setSelecionado(uri);
+        player.play();
+      }
+    } catch (e) {
+      Alert.alert("Erro", String(e));
+    }
+  }
+
+  async function compartilhar(uri: string) {
+    try {
+      const nome = nomeArquivo(uri);
+      const destino =
+        FileSystem.cacheDirectory + nome;
+
+      await FileSystem.copyAsync({
+        from: uri,
+        to: destino,
+      });
+
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(destino, {
+          mimeType: nome.toLowerCase().endsWith(".mp3")
+            ? "audio/mpeg"
+            : "audio/wav",
+        });
+      }
+    } catch (e) {
+      Alert.alert("Erro ao compartilhar", String(e));
+    }
+  }
+
+  function excluir(uri: string) {
+    Alert.alert(
+      "Excluir recorte",
+      `Deseja excluir "${nomeArquivo(uri)}"?`,
+      [
+        {
+          text: "Cancelar",
+          style: "cancel",
+        },
+        {
+          text: "Excluir",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              if (selecionado === uri) {
+                player.pause();
+                setSelecionado(null);
+              }
+
+              await FileSystem.deleteAsync(uri);
+              await carregar();
+            } catch (e) {
+              Alert.alert("Erro ao excluir", String(e));
+            }
+          },
+        },
+      ]
+    );
+  }
+
+  return (
+    <ImageBackground
+      source={require("../assets/images/mp3-fundo.png")}
+      style={styles.background}
+      resizeMode="cover"
+    >
+      <SafeAreaView style={styles.container}>
+        <View style={styles.cabecalho}>
+          <Pressable
+            style={styles.voltar}
+            onPress={() => router.back()}
+          >
+            <Ionicons
+              name="arrow-back"
+              size={25}
+              color="#38BDF8"
+            />
+          </Pressable>
+
+          <Text style={styles.titulo}>
+            Meus recortes
+          </Text>
+
+          <Pressable
+            style={styles.voltar}
+            onPress={carregar}
+          >
+            <Ionicons
+              name="refresh-outline"
+              size={25}
+              color="#38BDF8"
+            />
+          </Pressable>
+        </View>
+
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.conteudo}
+        >
+          <Text style={styles.contador}>
+            {arquivos.length} áudio(s) salvo(s)
+          </Text>
+
+          {carregando ? (
+            <View style={styles.vazio}>
+              <Text style={styles.descricao}>
+                Carregando recortes...
+              </Text>
+            </View>
+          ) : arquivos.length === 0 ? (
+            <View style={styles.vazio}>
+              <Ionicons
+                name="musical-notes-outline"
+                size={45}
+                color="#38BDF8"
+              />
+
+              <Text style={styles.nome}>
+                Nenhum recorte salvo
+              </Text>
+
+              <Text style={styles.descricao}>
+                Seus áudios recortados aparecerão aqui.
+              </Text>
+            </View>
+          ) : (
+            arquivos.map((uri) => {
+              const nome = nomeArquivo(uri);
+              const tocando =
+                selecionado === uri && status.playing;
+
+              return (
+                <View key={uri} style={styles.card}>
+                  <Pressable
+                    style={styles.play}
+                    onPress={() => reproduzir(uri)}
+                  >
+                    <Ionicons
+                      name={tocando ? "pause" : "play"}
+                      size={25}
+                      color="#38BDF8"
+                    />
+                  </Pressable>
+
+                  <View style={styles.informacoes}>
+                    <Text
+                      style={styles.nome}
+                      numberOfLines={2}
+                    >
+                      {nome}
+                    </Text>
+
+                    <Text style={styles.formato}>
+                      {nome.toLowerCase().endsWith(".mp3")
+                        ? "MP3"
+                        : "WAV"}
+                    </Text>
+                  </View>
+
+                  <View style={styles.acoes}>
+                    <Pressable
+                      style={styles.acao}
+                      onPress={() => compartilhar(uri)}
+                    >
+                      <Ionicons
+                        name="share-social-outline"
+                        size={21}
+                        color="#38BDF8"
+                      />
+                    </Pressable>
+
+                    <Pressable
+                      style={styles.acao}
+                      onPress={() => excluir(uri)}
+                    >
+                      <Ionicons
+                        name="trash-outline"
+                        size={21}
+                        color="#F87171"
+                      />
+                    </Pressable>
+                  </View>
+                </View>
+              );
+            })
+          )}
+        </ScrollView>
+      </SafeAreaView>
+    </ImageBackground>
+  );
+}
+
+const styles = StyleSheet.create({
+  background: {
+    flex: 1,
+    backgroundColor: "#07111F",
+  },
+
+  container: {
+    flex: 1,
+    paddingHorizontal: 12,
+    backgroundColor: "transparent",
+  },
+
+  cabecalho: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: 35,
+    paddingBottom: 35,
+  },
+
+  titulo: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 23,
+    color: "#E2E8F0",
+  },
+
+  voltar: {
+    width: 42,
+    height: 42,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(15, 23, 42, 0.65)",
+    borderWidth: 1,
+    borderColor: "rgba(56, 189, 248, 0.35)",
+  },
+
+  conteudo: {
+    gap: 10,
+    paddingBottom: 15,
+  },
+
+  contador: {
+    fontFamily: "Poppins_500Medium",
+    fontSize: 13,
+    color: "#E2E8F0",
+    marginBottom: 5,
+  },
+
+  card: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(15, 23, 42, 0.65)",
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: "rgba(56, 189, 248, 0.35)",
+    padding: 11,
+    gap: 10,
+  },
+
+  play: {
+    width: 48,
+    height: 48,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(56, 189, 248, 0.12)",
+  },
+
+  informacoes: {
+    flex: 1,
+    gap: 3,
+  },
+
+  nome: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 14,
+    color: "#FFFFFF",
+  },
+
+  descricao: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 13,
+    color: "#94A3B8",
+    textAlign: "center",
+  },
+
+  formato: {
+    fontFamily: "Poppins_500Medium",
+    fontSize: 12,
+    color: "#38BDF8",
+  },
+
+  acoes: {
+    gap: 10,
+  },
+
+  acao: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(56, 189, 248, 0.10)",
+  },
+
+  vazio: {
+    alignItems: "center",
+    backgroundColor: "rgba(15, 23, 42, 0.65)",
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: "rgba(56, 189, 248, 0.35)",
+    padding: 25,
+    gap: 10,
+  },
+});

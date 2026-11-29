@@ -2,7 +2,12 @@ import { requireOptionalNativeModule } from "expo";
 
 type AudioEngineModule = {
   verificar(): Promise<boolean>;
-  extrairOndas(uri: string, quantidade: number): Promise<number[]>;
+
+  extrairOndas(
+    uri: string,
+    quantidade: number
+  ): Promise<number[]>;
+
   recortar(
     uri: string,
     inicio: number,
@@ -11,6 +16,21 @@ type AudioEngineModule = {
     fadeOut: number,
     volume: number
   ): Promise<string>;
+
+  recortarMp3(
+    uri: string,
+    inicio: number,
+    fim: number,
+    fadeIn: number,
+    fadeOut: number,
+    volume: number,
+    bitrate: number
+  ): Promise<string>;
 };
 
-export default requireOptionalNativeModule<AudioEngineModule>("AudioEngine");
+const AudioEngine =
+  requireOptionalNativeModule<AudioEngineModule>(
+    "AudioEngine"
+  );
+
+export default AudioEngine;

@@ -13,14 +13,17 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  TextInput,
   Text,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { obterPasta, salvarRecorte } from "../../armazenamento";
 
 export default function AudiosScreen() {
-  const [audio, setAudio] =
-    useState<DocumentPicker.DocumentPickerAsset | null>(null);
+  const [audio, setAudio] = useState<DocumentPicker.DocumentPickerAsset | null>(
+    null,
+  );
 
   const player = useAudioPlayer(null);
   const status = useAudioPlayerStatus(player);
@@ -40,6 +43,9 @@ export default function AudiosScreen() {
   const [marcador, setMarcador] = useState(false);
   const [exportado, setExportado] = useState<string | null>(null);
 
+  const [formato, setFormato] = useState<"mp3" | "wav">("mp3");
+  const [qualidade, setQualidade] = useState(320);
+  const [nomeArquivo, setNomeArquivo] = useState("");
   const duracao = status.duration || 0;
 
   useEffect(() => {
@@ -54,7 +60,7 @@ export default function AudiosScreen() {
       setMensagem("Analisando audio...");
 
       AudioEngine.extrairOndas(audio.uri, 100)
-        .then(v => {
+        .then((v) => {
           if (ativo) {
             setOndas(v);
             setMensagem("");
@@ -67,7 +73,9 @@ export default function AudiosScreen() {
       setMensagem(audio ? "Ondas reais disponiveis no APK." : "");
     }
 
-    return () => { ativo = false; };
+    return () => {
+      ativo = false;
+    };
   }, [audio]);
 
   useEffect(() => {
@@ -84,18 +92,22 @@ export default function AudiosScreen() {
       return;
     }
 
-    const a = fadeIn
-      ? Math.max(0, Math.min(1, (t - inicio) / fadeIn))
-      : 1;
+    const a = fadeIn ? Math.max(0, Math.min(1, (t - inicio) / fadeIn)) : 1;
 
-    const b = fadeOut
-      ? Math.max(0, Math.min(1, (fim - t) / fadeOut))
-      : 1;
+    const b = fadeOut ? Math.max(0, Math.min(1, (fim - t) / fadeOut)) : 1;
 
     player.volume = Math.min(1, volume * a * b);
-
-  }, [previa, status.currentTime, status.didJustFinish,
-      inicio, fim, fadeIn, fadeOut, volume, player]);
+  }, [
+    previa,
+    status.currentTime,
+    status.didJustFinish,
+    inicio,
+    fim,
+    fadeIn,
+    fadeOut,
+    volume,
+    player,
+  ]);
 
   async function ouvirTrecho() {
     if (!status.isLoaded || fim <= inicio) return;
@@ -117,7 +129,7 @@ export default function AudiosScreen() {
     if (!audio || ocupado || fim <= inicio) return;
 
     if (!AudioEngine) {
-      Alert.alert("Exportacao", "Disponivel no APK.");
+      Alert.alert("Exportação", "Disponível no APK.");
       return;
     }
 
@@ -126,18 +138,63 @@ export default function AudiosScreen() {
     setPrevia(false);
 
     try {
-      const uri = await AudioEngine.recortar(
-        audio.uri, inicio, fim, fadeIn, fadeOut, volume
-      );
+      const pasta = await obterPasta();
+
+      if (!pasta) {
+        Alert.alert(
+          "Pasta de armazenamento",
+          "Configure uma pasta de armazenamento em Ajustes.",
+        );
+        return;
+      }
+
+      const uri =
+        formato === "mp3"
+          ? await AudioEngine.recortarMp3(
+              audio.uri,
+              inicio,
+              fim,
+              fadeIn,
+              fadeOut,
+              volume,
+              qualidade,
+            )
+          : await AudioEngine.recortar(
+              audio.uri,
+              inicio,
+              fim,
+              fadeIn,
+              fadeOut,
+              volume,
+            );
+
+      await salvarRecorte(uri, nomeArquivo, formato);
 
       setExportado(uri);
 
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, { mimeType: "audio/wav" });
-      } else {
-        Alert.alert("Recorte salvo", uri);
-      }
-
+      Alert.alert(
+        "Recorte salvo",
+        "O áudio foi salvo na pasta de armazenamento configurada.",
+        [
+          {
+            text: "Compartilhar",
+            onPress: async () => {
+              try {
+                if (await Sharing.isAvailableAsync()) {
+                  await Sharing.shareAsync(uri, {
+                    mimeType: formato === "mp3" ? "audio/mpeg" : "audio/wav",
+                  });
+                }
+              } catch (e) {
+                Alert.alert("Erro ao compartilhar", String(e));
+              }
+            },
+          },
+          {
+            text: "OK",
+          },
+        ],
+      );
     } catch (e) {
       Alert.alert("Erro", String(e));
     } finally {
@@ -147,15 +204,16 @@ export default function AudiosScreen() {
 
   function formatarTempo(segundos: number) {
     const total = Math.floor(
-      Number.isFinite(segundos) ? Math.max(0, segundos) : 0
+      Number.isFinite(segundos) ? Math.max(0, segundos) : 0,
     );
 
     const minutos = Math.floor(total / 60);
     const restante = total % 60;
 
-    return `${String(minutos).padStart(2, "0")}:${String(
-      restante
-    ).padStart(2, "0")}`;
+    return `${String(minutos).padStart(2, "0")}:${String(restante).padStart(
+      2,
+      "0",
+    )}`;
   }
 
   async function selecionarAudio() {
@@ -179,12 +237,10 @@ export default function AudiosScreen() {
       setFim(0);
       setPrevia(false);
       setExportado(null);
+      setNomeArquivo(arquivo.name.replace(/\.[^.]+$/, "") + " - Recorte");
       setAudio(arquivo);
     } catch {
-      Alert.alert(
-        "Atenção",
-        "Não foi possível selecionar o áudio."
-      );
+      Alert.alert("Atenção", "Não foi possível selecionar o áudio.");
     }
   }
 
@@ -195,10 +251,7 @@ export default function AudiosScreen() {
     if (status.playing) {
       player.pause();
     } else {
-      if (
-        status.duration > 0 &&
-        status.currentTime >= status.duration - 0.1
-      ) {
+      if (status.duration > 0 && status.currentTime >= status.duration - 0.1) {
         await player.seekTo(0);
       }
 
@@ -209,17 +262,13 @@ export default function AudiosScreen() {
   async function avancar() {
     if (!status.isLoaded) return;
 
-    await player.seekTo(
-      Math.min(status.currentTime + 10, status.duration)
-    );
+    await player.seekTo(Math.min(status.currentTime + 10, status.duration));
   }
 
   async function retroceder() {
     if (!status.isLoaded) return;
 
-    await player.seekTo(
-      Math.max(status.currentTime - 10, 0)
-    );
+    await player.seekTo(Math.max(status.currentTime - 10, 0));
   }
 
   function removerAudio() {
@@ -240,7 +289,6 @@ export default function AudiosScreen() {
       resizeMode="cover"
     >
       <SafeAreaView style={styles.container}>
-
         <View style={styles.tituloContainer}>
           <Image
             source={require("../../assets/images/titulo-audios.png")}
@@ -254,17 +302,10 @@ export default function AudiosScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.conteudo}
         >
-
           <View style={styles.card}>
-            <Ionicons
-              name="musical-notes-outline"
-              size={48}
-              color="#38BDF8"
-            />
+            <Ionicons name="musical-notes-outline" size={48} color="#38BDF8" />
 
-            <Text style={styles.texto}>
-              Meus áudios
-            </Text>
+            <Text style={styles.texto}>Meus áudios</Text>
 
             <Text style={styles.descricao}>
               Selecione suas músicas e arquivos de áudio.
@@ -275,41 +316,25 @@ export default function AudiosScreen() {
               onPress={selecionarAudio}
               disabled={ocupado}
             >
-              <Ionicons
-                name="folder-open-outline"
-                size={22}
-                color="#FFFFFF"
-              />
+              <Ionicons name="folder-open-outline" size={22} color="#FFFFFF" />
 
-              <Text style={styles.textoBotao}>
-                Selecionar áudio
-              </Text>
+              <Text style={styles.textoBotao}>Selecionar áudio</Text>
             </Pressable>
           </View>
 
           {audio && (
             <View style={styles.cardAudio}>
-
               <View style={styles.cabecalhoAudio}>
-                <Ionicons
-                  name="musical-note"
-                  size={32}
-                  color="#38BDF8"
-                />
+                <Ionicons name="musical-note" size={32} color="#38BDF8" />
 
                 <View style={styles.dadosAudio}>
-                  <Text
-                    style={styles.nomeAudio}
-                    numberOfLines={2}
-                  >
+                  <Text style={styles.nomeAudio} numberOfLines={2}>
                     {audio.name}
                   </Text>
 
                   <Text style={styles.descricao}>
                     {audio.size != null
-                      ? `${(
-                          audio.size / 1024 / 1024
-                        ).toFixed(2)} MB`
+                      ? `${(audio.size / 1024 / 1024).toFixed(2)} MB`
                       : "Áudio selecionado"}
                   </Text>
                 </View>
@@ -324,16 +349,11 @@ export default function AudiosScreen() {
               </View>
 
               <View style={styles.player}>
-
                 <Slider
                   style={styles.slider}
                   minimumValue={0}
                   maximumValue={status.duration || 1}
-                  value={
-                    arrastando
-                      ? posicao
-                      : status.currentTime || 0
-                  }
+                  value={arrastando ? posicao : status.currentTime || 0}
                   minimumTrackTintColor="#38BDF8"
                   maximumTrackTintColor="#475569"
                   thumbTintColor="#38BDF8"
@@ -356,11 +376,7 @@ export default function AudiosScreen() {
 
                 <View style={styles.tempos}>
                   <Text style={styles.tempo}>
-                    {formatarTempo(
-                      arrastando
-                        ? posicao
-                        : status.currentTime
-                    )}
+                    {formatarTempo(arrastando ? posicao : status.currentTime)}
                   </Text>
 
                   <Text style={styles.tempo}>
@@ -369,7 +385,6 @@ export default function AudiosScreen() {
                 </View>
 
                 <View style={styles.controles}>
-
                   <Pressable
                     style={styles.botaoControle}
                     onPress={retroceder}
@@ -381,9 +396,7 @@ export default function AudiosScreen() {
                       color="#E2E8F0"
                     />
 
-                    <Text style={styles.segundos}>
-                      10s
-                    </Text>
+                    <Text style={styles.segundos}>10s</Text>
                   </Pressable>
 
                   <Pressable
@@ -392,11 +405,7 @@ export default function AudiosScreen() {
                     disabled={!status.isLoaded}
                   >
                     <Ionicons
-                      name={
-                        status.playing
-                          ? "pause"
-                          : "play"
-                      }
+                      name={status.playing ? "pause" : "play"}
                       size={32}
                       color="#FFFFFF"
                     />
@@ -413,11 +422,8 @@ export default function AudiosScreen() {
                       color="#E2E8F0"
                     />
 
-                    <Text style={styles.segundos}>
-                      10s
-                    </Text>
+                    <Text style={styles.segundos}>10s</Text>
                   </Pressable>
-
                 </View>
               </View>
             </View>
@@ -437,35 +443,34 @@ export default function AudiosScreen() {
                 inicio={inicio}
                 fim={fim}
                 posicao={status.currentTime || 0}
+                fadeIn={fadeIn}
+                fadeOut={fadeOut}
+                volume={volume}
                 onInicioChange={setInicio}
                 onFimChange={setFim}
                 onArrastando={setMarcador}
               />
 
-              <Text style={styles.tempo}>
-                Inicio: {inicio.toFixed(1)} s
-              </Text>
+              <Text style={styles.tempo}>Inicio: {inicio.toFixed(1)} s</Text>
 
               <Slider
                 minimumValue={0}
                 maximumValue={duracao}
                 value={inicio}
-                onValueChange={v =>
+                onValueChange={(v) =>
                   setInicio(Math.min(v, Math.max(0, fim - 0.1)))
                 }
                 minimumTrackTintColor="#38BDF8"
                 thumbTintColor="#38BDF8"
               />
 
-              <Text style={styles.tempo}>
-                Fim: {fim.toFixed(1)} s
-              </Text>
+              <Text style={styles.tempo}>Fim: {fim.toFixed(1)} s</Text>
 
               <Slider
                 minimumValue={0}
                 maximumValue={duracao}
                 value={fim}
-                onValueChange={v =>
+                onValueChange={(v) =>
                   setFim(Math.max(v, Math.min(duracao, inicio + 0.1)))
                 }
                 minimumTrackTintColor="#38BDF8"
@@ -521,13 +526,61 @@ export default function AudiosScreen() {
                 </Text>
               </Pressable>
 
+              <Text style={styles.texto}>Salvar recorte</Text>
+              <Text style={styles.tempo}>Nome do arquivo</Text>
+              <TextInput
+                style={styles.campoNome}
+                value={nomeArquivo}
+                onChangeText={setNomeArquivo}
+                editable={!ocupado}
+                placeholder="Nome do arquivo"
+                placeholderTextColor="#94A3B8"
+              />
+              <Text style={styles.tempo}>Formato</Text>
+              <View style={styles.opcoes}>
+                {(["mp3", "wav"] as const).map((item) => (
+                  <Pressable
+                    key={item}
+                    disabled={ocupado}
+                    onPress={() => setFormato(item)}
+                    style={[
+                      styles.opcao,
+                      formato === item && styles.opcaoAtiva,
+                    ]}
+                  >
+                    <Text style={styles.textoBotao}>{item.toUpperCase()}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              {formato === "mp3" && (
+                <>
+                  <Text style={styles.tempo}>Qualidade: {qualidade} kbps</Text>
+                  <View style={styles.opcoes}>
+                    {[128, 192, 256, 320].map((item) => (
+                      <Pressable
+                        key={item}
+                        disabled={ocupado}
+                        onPress={() => setQualidade(item)}
+                        style={[
+                          styles.opcao,
+                          qualidade === item && styles.opcaoAtiva,
+                        ]}
+                      >
+                        <Text style={styles.textoBotao}>{item}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </>
+              )}
               <Pressable
                 style={styles.botao}
                 onPress={exportar}
                 disabled={ocupado}
               >
                 <Text style={styles.textoBotao}>
-                  {ocupado ? "Processando..." : "Exportar WAV"}
+                  {ocupado
+                    ? "Processando..."
+                    : "Exportar " + formato.toUpperCase()}
                 </Text>
               </Pressable>
 
@@ -535,7 +588,11 @@ export default function AudiosScreen() {
                 <Pressable
                   style={styles.botao}
                   onPress={() =>
-                    Sharing.shareAsync(exportado, { mimeType: "audio/wav" })
+                    Sharing.shareAsync(exportado, {
+                      mimeType: exportado.endsWith(".mp3")
+                        ? "audio/mpeg"
+                        : "audio/wav",
+                    })
                   }
                 >
                   <Text style={styles.textoBotao}>
@@ -545,7 +602,6 @@ export default function AudiosScreen() {
               )}
             </View>
           )}
-
         </ScrollView>
       </SafeAreaView>
     </ImageBackground>
@@ -553,6 +609,27 @@ export default function AudiosScreen() {
 }
 
 const styles = StyleSheet.create({
+  campoNome: {
+    backgroundColor: "rgba(7, 17, 31, 0.55)",
+    borderWidth: 1,
+    borderColor: "rgba(56, 189, 248, 0.35)",
+    borderRadius: 12,
+    padding: 12,
+    color: "#FFFFFF",
+    fontFamily: "Poppins_400Regular",
+    fontSize: 13,
+  },
+  opcoes: { flexDirection: "row", gap: 8 },
+  opcao: {
+    flex: 1,
+    backgroundColor: "rgba(7, 17, 31, 0.55)",
+    borderWidth: 1,
+    borderColor: "#475569",
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  opcaoAtiva: { backgroundColor: "#0369A1", borderColor: "#38BDF8" },
   background: {
     flex: 1,
     backgroundColor: "#07111F",
