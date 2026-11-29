@@ -34,7 +34,7 @@ jobs:
 
       - name: Gerar APK
         working-directory: android
-        run: ./gradlew assembleRelease
+        run: ./gradlew assembleRelease --refresh-dependencies --stacktrace --info
 
       - name: Disponibilizar APK
         uses: actions/upload-artifact@v4
