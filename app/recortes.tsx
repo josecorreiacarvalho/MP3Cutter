@@ -1,3 +1,4 @@
+
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
@@ -74,8 +75,7 @@ export default function RecortesScreen() {
   async function compartilhar(uri: string) {
     try {
       const nome = nomeArquivo(uri);
-      const destino =
-        FileSystem.cacheDirectory + nome;
+      const destino = FileSystem.cacheDirectory + nome;
 
       await FileSystem.copyAsync({
         from: uri,
@@ -279,7 +279,13 @@ const styles = StyleSheet.create({
   titulo: {
     fontFamily: "Poppins_700Bold",
     fontSize: 23,
-    color: "#E2E8F0",
+    color: "#0C304A",
+    textShadowColor: "rgba(255, 255, 255, 0.35)",
+    textShadowOffset: {
+      width: 0,
+      height: 1,
+    },
+    textShadowRadius: 3,
   },
 
   voltar: {

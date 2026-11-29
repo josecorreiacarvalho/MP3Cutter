@@ -66,7 +66,10 @@ export default function SettingsScreen() {
       style={styles.background}
       resizeMode="cover"
     >
-      <SafeAreaView style={styles.container}>
+            <SafeAreaView
+        style={styles.container}
+        edges={["top", "left", "right"]}
+      >
         <View style={styles.tituloContainer}>
           <Image
             source={require("../../assets/images/titulo-ajustes.png")}
@@ -253,7 +256,7 @@ const styles = StyleSheet.create({
 
   conteudo: {
     gap: 10,
-    paddingBottom: 15,
+    paddingBottom: 5,
   },
 
   card: {

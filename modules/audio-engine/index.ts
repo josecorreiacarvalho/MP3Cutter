@@ -26,6 +26,16 @@ type AudioEngineModule = {
     volume: number,
     bitrate: number
   ): Promise<string>;
+
+  converterVideoMp3(
+    uri: string,
+    bitrate: number
+  ): Promise<string>;
+
+  unirAudios(
+    uris: string[],
+    bitrate: number
+  ): Promise<string>;
 };
 
 const AudioEngine =

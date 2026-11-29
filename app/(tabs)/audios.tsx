@@ -5,7 +5,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import Slider from "@react-native-community/slider";
 import * as DocumentPicker from "expo-document-picker";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Image,
@@ -25,7 +25,7 @@ export default function AudiosScreen() {
     null,
   );
 
-  const player = useAudioPlayer(null);
+  const player = useAudioPlayer(null, { updateInterval: 50 });
   const status = useAudioPlayerStatus(player);
 
   const [arrastando, setArrastando] = useState(false);
@@ -47,10 +47,22 @@ export default function AudiosScreen() {
   const [qualidade, setQualidade] = useState(320);
   const [nomeArquivo, setNomeArquivo] = useState("");
   const duracao = status.duration || 0;
+  const limiteFade = Math.min(30, Math.max(0, Math.floor(fim - inicio)));
+  const iniciando = useRef(false);
+  const inicializado = useRef(false);
+  const posicaoLimitada = Math.max(inicio, Math.min(fim, status.currentTime || 0));
 
   useEffect(() => {
-    if (audio && duracao > 0) setFim(duracao);
-  }, [audio, duracao]);
+    setFadeIn(v => Math.min(v, limiteFade));
+    setFadeOut(v => Math.min(v, limiteFade));
+  }, [limiteFade]);
+
+  useEffect(() => {
+    if (audio && status.isLoaded && duracao > 0 && !inicializado.current) {
+      inicializado.current = true;
+      setFim(duracao);
+    }
+  }, [audio, duracao, status.isLoaded]);
 
   useEffect(() => {
     let ativo = true;
@@ -79,6 +91,7 @@ export default function AudiosScreen() {
   }, [audio]);
 
   useEffect(() => {
+    if (iniciando.current) return;
     if (!previa) {
       player.volume = volume;
       return;
@@ -87,7 +100,9 @@ export default function AudiosScreen() {
     const t = status.currentTime;
 
     if (t >= fim || status.didJustFinish) {
+      player.volume = 0;
       player.pause();
+      void player.seekTo(fim);
       setPrevia(false);
       return;
     }
@@ -110,19 +125,40 @@ export default function AudiosScreen() {
   ]);
 
   async function ouvirTrecho() {
-    if (!status.isLoaded || fim <= inicio) return;
+    if (!status.isLoaded || fim <= inicio || iniciando.current || ocupado) return;
 
-    if (previa) {
+    if (previa || status.playing) {
       player.pause();
       setPrevia(false);
       return;
     }
 
+    iniciando.current = true;
+    try {
+      player.pause();
+      await player.seekTo(inicio);
+      player.volume = fadeIn ? 0 : volume;
+      setPrevia(true);
+      player.play();
+    } catch (e) {
+      setPrevia(false);
+      Alert.alert("Reprodução", String(e));
+    } finally {
+      iniciando.current = false;
+    }
+  }
+
+  function alterarInicio(valor: number) {
     player.pause();
-    await player.seekTo(inicio);
-    player.volume = fadeIn ? 0 : volume;
-    setPrevia(true);
-    player.play();
+    setPrevia(false);
+    const novo = Math.max(0, Math.min(valor, fim - 0.1));
+    setInicio(novo);
+  }
+
+  function alterarFim(valor: number) {
+    player.pause();
+    setPrevia(false);
+    setFim(Math.min(duracao, Math.max(valor, inicio + 0.1)));
   }
 
   async function exportar() {
@@ -229,6 +265,7 @@ export default function AudiosScreen() {
       const arquivo = resultado.assets[0];
 
       player.pause();
+      inicializado.current = false;
       player.replace({ uri: arquivo.uri });
 
       setPosicao(0);
@@ -245,30 +282,22 @@ export default function AudiosScreen() {
   }
 
   async function alternarReproducao() {
-    if (!audio || !status.isLoaded) return;
-
-    setPrevia(false);
-    if (status.playing) {
-      player.pause();
-    } else {
-      if (status.duration > 0 && status.currentTime >= status.duration - 0.1) {
-        await player.seekTo(0);
-      }
-
-      player.play();
-    }
+    await ouvirTrecho();
   }
 
   async function avancar() {
-    if (!status.isLoaded) return;
-
-    await player.seekTo(Math.min(status.currentTime + 10, status.duration));
+    if (!status.isLoaded || iniciando.current) return;
+    const destino = Math.min(posicaoLimitada + 10, fim);
+    if (destino >= fim) {
+      player.pause();
+      setPrevia(false);
+    }
+    await player.seekTo(destino);
   }
 
   async function retroceder() {
-    if (!status.isLoaded) return;
-
-    await player.seekTo(Math.max(status.currentTime - 10, 0));
+    if (!status.isLoaded || iniciando.current) return;
+    await player.seekTo(Math.max(posicaoLimitada - 10, inicio));
   }
 
   function removerAudio() {
@@ -351,9 +380,9 @@ export default function AudiosScreen() {
               <View style={styles.player}>
                 <Slider
                   style={styles.slider}
-                  minimumValue={0}
-                  maximumValue={status.duration || 1}
-                  value={arrastando ? posicao : status.currentTime || 0}
+                  minimumValue={inicio}
+                  maximumValue={fim > inicio ? fim : inicio + 0.1}
+                  value={arrastando ? posicao : posicaoLimitada}
                   minimumTrackTintColor="#38BDF8"
                   maximumTrackTintColor="#475569"
                   thumbTintColor="#38BDF8"
@@ -367,7 +396,7 @@ export default function AudiosScreen() {
                   }}
                   onSlidingComplete={async (valor) => {
                     try {
-                      await player.seekTo(valor);
+                      await player.seekTo(Math.max(inicio, Math.min(fim, valor)));
                     } finally {
                       setArrastando(false);
                     }
@@ -376,11 +405,11 @@ export default function AudiosScreen() {
 
                 <View style={styles.tempos}>
                   <Text style={styles.tempo}>
-                    {formatarTempo(arrastando ? posicao : status.currentTime)}
+                    {formatarTempo(arrastando ? posicao : posicaoLimitada)}
                   </Text>
 
                   <Text style={styles.tempo}>
-                    {formatarTempo(status.duration)}
+                    {formatarTempo(fim)}
                   </Text>
                 </View>
 
@@ -442,12 +471,12 @@ export default function AudiosScreen() {
                 duracao={duracao}
                 inicio={inicio}
                 fim={fim}
-                posicao={status.currentTime || 0}
+                posicao={posicaoLimitada}
                 fadeIn={fadeIn}
                 fadeOut={fadeOut}
                 volume={volume}
-                onInicioChange={setInicio}
-                onFimChange={setFim}
+                onInicioChange={alterarInicio}
+                onFimChange={alterarFim}
                 onArrastando={setMarcador}
               />
 
@@ -457,9 +486,7 @@ export default function AudiosScreen() {
                 minimumValue={0}
                 maximumValue={duracao}
                 value={inicio}
-                onValueChange={(v) =>
-                  setInicio(Math.min(v, Math.max(0, fim - 0.1)))
-                }
+                onValueChange={alterarInicio}
                 minimumTrackTintColor="#38BDF8"
                 thumbTintColor="#38BDF8"
               />
@@ -470,9 +497,7 @@ export default function AudiosScreen() {
                 minimumValue={0}
                 maximumValue={duracao}
                 value={fim}
-                onValueChange={(v) =>
-                  setFim(Math.max(v, Math.min(duracao, inicio + 0.1)))
-                }
+                onValueChange={alterarFim}
                 minimumTrackTintColor="#38BDF8"
                 thumbTintColor="#38BDF8"
               />
@@ -485,10 +510,11 @@ export default function AudiosScreen() {
 
               <Slider
                 minimumValue={0}
-                maximumValue={10}
+                maximumValue={limiteFade || 1}
+                disabled={limiteFade === 0}
                 step={1}
                 value={fadeIn}
-                onValueChange={setFadeIn}
+                onValueChange={(v) => setFadeIn(Math.min(v, limiteFade))}
                 thumbTintColor="#38BDF8"
               />
 
@@ -496,10 +522,11 @@ export default function AudiosScreen() {
 
               <Slider
                 minimumValue={0}
-                maximumValue={10}
+                maximumValue={limiteFade || 1}
+                disabled={limiteFade === 0}
                 step={1}
                 value={fadeOut}
-                onValueChange={setFadeOut}
+                onValueChange={(v) => setFadeOut(Math.min(v, limiteFade))}
                 thumbTintColor="#38BDF8"
               />
 
