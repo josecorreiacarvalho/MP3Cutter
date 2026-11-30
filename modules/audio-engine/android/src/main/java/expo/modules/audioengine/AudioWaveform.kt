@@ -14,6 +14,7 @@ object AudioWaveform {
         context: Context,
         uri: String,
         quantidade: Int,
+        calcularOndas: Boolean = true,
         consumir: ((Short, Long, Int, Int) -> Unit)? = null
     ): List<Double> {
 
@@ -176,6 +177,7 @@ object AudioWaveform {
                                 sampleRate.coerceAtLeast(1)
 
                             consumir?.invoke(amostra, tempo, sampleRate, canais)
+                          if (calcularOndas) {
                             val indice = (
                                 tempo.toDouble() / duracao * total
                             ).toInt().coerceIn(0, total - 1)
@@ -183,6 +185,7 @@ object AudioWaveform {
                             if (amplitude > amplitudes[indice]) {
                                 amplitudes[indice] = amplitude
                             }
+                        }
 
                             indiceAmostra++
                         }

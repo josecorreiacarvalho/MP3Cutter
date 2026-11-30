@@ -1,3 +1,4 @@
+import AlertaPersonalizado, { type DadosAlerta } from "../components/AlertaPersonalizado";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
@@ -6,7 +7,6 @@ import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   ImageBackground,
   Pressable,
   ScrollView,
@@ -21,6 +21,7 @@ import { obterPasta, salvarRecorte } from "../armazenamento";
 
 export default function ConverterScreen() {
   const router = useRouter();
+  const [alerta, setAlerta] = useState<DadosAlerta | null>(null);
 
   const [video, setVideo] =
     useState<DocumentPicker.DocumentPickerAsset | null>(null);
@@ -55,7 +56,11 @@ export default function ConverterScreen() {
       setVideo(arquivo);
       setNome(arquivo.name.replace(/\.[^.]+$/, ""));
     } catch (e) {
-      Alert.alert("Erro", String(e));
+      setAlerta({
+        titulo: "Erro",
+        mensagem: String(e),
+        tipo: "erro",
+      });
     }
   }
 
@@ -63,10 +68,11 @@ export default function ConverterScreen() {
     if (ocupado || !video) return;
 
     if (!AudioEngine) {
-      Alert.alert(
-        "Módulo indisponível",
-        "Use o APK instalado para processar áudio."
-      );
+      setAlerta({
+        titulo: "Módulo indisponível",
+        mensagem: "Use o APK instalado para processar áudio.",
+        tipo: "atencao",
+      });
       return;
     }
 
@@ -82,7 +88,11 @@ export default function ConverterScreen() {
       player.replace({ uri });
       setResultado(uri);
     } catch (e) {
-      Alert.alert("Erro ao processar", String(e));
+      setAlerta({
+        titulo: "Erro ao processar",
+        mensagem: String(e),
+        tipo: "erro",
+      });
     } finally {
       setOcupado(false);
     }
@@ -94,10 +104,11 @@ export default function ConverterScreen() {
     const n = nome.trim().replace(/\.mp3$/i, "");
 
     if (!n || /[\\/:*?"<>|]/.test(n)) {
-      Alert.alert(
-        "Nome inválido",
-        "Informe um nome válido para o MP3."
-      );
+      setAlerta({
+        titulo: "Nome inválido",
+        mensagem: "Informe um nome válido para o MP3.",
+        tipo: "atencao",
+      });
       return;
     }
 
@@ -105,21 +116,27 @@ export default function ConverterScreen() {
 
     try {
       if (!(await obterPasta())) {
-        Alert.alert(
-          "Pasta não configurada",
-          "Escolha a pasta de armazenamento em Ajustes."
-        );
+        setAlerta({
+          titulo: "Pasta não configurada",
+          mensagem: "Escolha a pasta de armazenamento em Ajustes.",
+          tipo: "atencao",
+        });
         return;
       }
 
       await salvarRecorte(resultado, n, "mp3");
 
-      Alert.alert(
-        "Concluído",
-        "Áudio salvo com sucesso."
-      );
+      setAlerta({
+        titulo: "Concluído",
+        mensagem: "Áudio salvo com sucesso.",
+        tipo: "sucesso",
+      });
     } catch (e) {
-      Alert.alert("Erro ao salvar", String(e));
+      setAlerta({
+        titulo: "Erro ao salvar",
+        mensagem: String(e),
+        tipo: "erro",
+      });
     } finally {
       setOcupado(false);
     }
@@ -134,10 +151,18 @@ export default function ConverterScreen() {
           mimeType: "audio/mpeg",
         });
       } else {
-        Alert.alert("Compartilhamento indisponível");
+        setAlerta({
+          titulo: "Compartilhamento indisponível",
+          mensagem: "Não foi possível compartilhar neste aparelho.",
+          tipo: "atencao",
+        });
       }
     } catch (e) {
-      Alert.alert("Erro", String(e));
+      setAlerta({
+        titulo: "Erro",
+        mensagem: String(e),
+        tipo: "erro",
+      });
     }
   }
 
@@ -158,7 +183,11 @@ export default function ConverterScreen() {
 
       player.play();
     } catch (e) {
-      Alert.alert("Erro ao reproduzir", String(e));
+      setAlerta({
+        titulo: "Erro ao reproduzir",
+        mensagem: String(e),
+        tipo: "erro",
+      });
     }
   }
 
@@ -362,6 +391,10 @@ export default function ConverterScreen() {
             </View>
           )}
         </ScrollView>
+        <AlertaPersonalizado
+          alerta={alerta}
+          onFechar={() => setAlerta(null)}
+        />
       </SafeAreaView>
     </ImageBackground>
   );

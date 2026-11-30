@@ -1,3 +1,4 @@
+import AlertaPersonalizado, { type DadosAlerta } from "../../components/AlertaPersonalizado";
 import AudioWaveform from "../../components/AudioWaveform";
 import AudioEngine from "../../modules/audio-engine";
 import * as Sharing from "expo-sharing";
@@ -7,7 +8,6 @@ import * as DocumentPicker from "expo-document-picker";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { useEffect, useRef, useState } from "react";
 import {
-  Alert,
   Image,
   ImageBackground,
   Pressable,
@@ -30,6 +30,8 @@ export default function AudiosScreen() {
 
   const [arrastando, setArrastando] = useState(false);
   const [posicao, setPosicao] = useState(0);
+
+  const [alerta, setAlerta] = useState<DadosAlerta | null>(null);
 
   const [ondas, setOndas] = useState<number[]>([]);
   const [inicio, setInicio] = useState(0);
@@ -142,7 +144,7 @@ export default function AudiosScreen() {
       player.play();
     } catch (e) {
       setPrevia(false);
-      Alert.alert("Reprodução", String(e));
+      setAlerta({ titulo: "Reprodução", mensagem: String(e), tipo: "erro" });
     } finally {
       iniciando.current = false;
     }
@@ -165,7 +167,7 @@ export default function AudiosScreen() {
     if (!audio || ocupado || fim <= inicio) return;
 
     if (!AudioEngine) {
-      Alert.alert("Exportação", "Disponível no APK.");
+      setAlerta({ titulo: "Exportação", mensagem: "Disponível no APK.", tipo: "info" });
       return;
     }
 
@@ -177,10 +179,11 @@ export default function AudiosScreen() {
       const pasta = await obterPasta();
 
       if (!pasta) {
-        Alert.alert(
-          "Pasta de armazenamento",
-          "Configure uma pasta de armazenamento em Ajustes.",
-        );
+        setAlerta({
+          titulo: "Pasta de armazenamento",
+          mensagem: "Configure uma pasta de armazenamento em Ajustes.",
+          tipo: "atencao",
+        });
         return;
       }
 
@@ -208,12 +211,13 @@ export default function AudiosScreen() {
 
       setExportado(uri);
 
-      Alert.alert(
-        "Recorte salvo",
-        "O áudio foi salvo na pasta de armazenamento configurada.",
-        [
+      setAlerta({
+        titulo: "Recorte salvo",
+        mensagem: "O áudio foi salvo na pasta de armazenamento configurada.",
+        tipo: "sucesso",
+        botoes: [
           {
-            text: "Compartilhar",
+            texto: "Compartilhar",
             onPress: async () => {
               try {
                 if (await Sharing.isAvailableAsync()) {
@@ -222,17 +226,17 @@ export default function AudiosScreen() {
                   });
                 }
               } catch (e) {
-                Alert.alert("Erro ao compartilhar", String(e));
+                setAlerta({ titulo: "Erro ao compartilhar", mensagem: String(e), tipo: "erro" });
               }
             },
           },
           {
-            text: "OK",
+            texto: "OK",
           },
         ],
-      );
+      });
     } catch (e) {
-      Alert.alert("Erro", String(e));
+      setAlerta({ titulo: "Erro", mensagem: String(e), tipo: "erro" });
     } finally {
       setOcupado(false);
     }
@@ -277,7 +281,7 @@ export default function AudiosScreen() {
       setNomeArquivo(arquivo.name.replace(/\.[^.]+$/, "") + " - Recorte");
       setAudio(arquivo);
     } catch {
-      Alert.alert("Atenção", "Não foi possível selecionar o áudio.");
+      setAlerta({ titulo: "Atenção", mensagem: "Não foi possível selecionar o áudio.", tipo: "atencao" });
     }
   }
 
@@ -467,6 +471,7 @@ export default function AudiosScreen() {
               ) : null}
 
               <AudioWaveform
+                nomeAudio={audio.name}
                 ondas={ondas}
                 duracao={duracao}
                 inicio={inicio}
@@ -630,6 +635,7 @@ export default function AudiosScreen() {
             </View>
           )}
         </ScrollView>
+        <AlertaPersonalizado alerta={alerta} onFechar={() => setAlerta(null)} />
       </SafeAreaView>
     </ImageBackground>
   );

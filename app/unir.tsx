@@ -1,3 +1,4 @@
+import AlertaPersonalizado, { type DadosAlerta } from "../components/AlertaPersonalizado";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
@@ -6,7 +7,6 @@ import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   ImageBackground,
   Pressable,
   ScrollView,
@@ -21,6 +21,7 @@ import { obterPasta, salvarRecorte } from "../armazenamento";
 
 export default function Tela() {
   const router = useRouter();
+  const [alerta, setAlerta] = useState<DadosAlerta | null>(null);
   const unir = true;
   const [arquivos, setArquivos] = useState<
     DocumentPicker.DocumentPickerAsset[]
@@ -49,7 +50,7 @@ export default function Tela() {
       if (!unir) setNome(r.assets[0].name.replace(/\.[^.]+$/, ""));
       else if (!nome) setNome("Audios-unidos");
     } catch (e) {
-      Alert.alert("Erro", String(e));
+      setAlerta({ titulo: "Erro", mensagem: String(e), tipo: "erro" });
     }
   }
   function mover(i: number, passo: number) {
@@ -65,10 +66,7 @@ export default function Tela() {
   async function processar() {
     if (ocupado || arquivos.length < (unir ? 2 : 1)) return;
     if (!AudioEngine) {
-      Alert.alert(
-        "Módulo indisponível",
-        "Use o APK instalado para processar áudio.",
-      );
+      setAlerta({ titulo: "Módulo indisponível", mensagem: "Use o APK instalado para processar áudio.", tipo: "atencao" });
       return;
     }
     limparResultado();
@@ -83,7 +81,7 @@ export default function Tela() {
       player.replace({ uri });
       setResultado(uri);
     } catch (e) {
-      Alert.alert("Erro ao processar", String(e));
+      setAlerta({ titulo: "Erro ao processar", mensagem: String(e), tipo: "erro" });
     } finally {
       setOcupado(false);
     }
@@ -92,22 +90,19 @@ export default function Tela() {
     if (!resultado || ocupado) return;
     const n = nome.trim().replace(/\.mp3$/i, "");
     if (!n || /[\\/:*?"<>|]/.test(n)) {
-      Alert.alert("Nome inválido", "Informe um nome válido para o MP3.");
+      setAlerta({ titulo: "Nome inválido", mensagem: "Informe um nome válido para o MP3.", tipo: "atencao" });
       return;
     }
     setOcupado(true);
     try {
       if (!(await obterPasta())) {
-        Alert.alert(
-          "Pasta não configurada",
-          "Escolha a pasta de armazenamento em Ajustes.",
-        );
+        setAlerta({ titulo: "Pasta não configurada", mensagem: "Escolha a pasta de armazenamento em Ajustes.", tipo: "atencao" });
         return;
       }
       await salvarRecorte(resultado, n, "mp3");
-      Alert.alert("Concluído", "Áudio salvo com sucesso.");
+      setAlerta({ titulo: "Concluído", mensagem: "Áudio salvo com sucesso.", tipo: "sucesso" });
     } catch (e) {
-      Alert.alert("Erro ao salvar", String(e));
+      setAlerta({ titulo: "Erro ao salvar", mensagem: String(e), tipo: "erro" });
     } finally {
       setOcupado(false);
     }
@@ -117,9 +112,9 @@ export default function Tela() {
     try {
       if (await Sharing.isAvailableAsync())
         await Sharing.shareAsync(resultado, { mimeType: "audio/mpeg" });
-      else Alert.alert("Compartilhamento indisponível");
+      else setAlerta({ titulo: "Compartilhamento indisponível", mensagem: "O compartilhamento não está disponível neste aparelho.", tipo: "atencao" });
     } catch (e) {
-      Alert.alert("Erro", String(e));
+      setAlerta({ titulo: "Erro", mensagem: String(e), tipo: "erro" });
     }
   }
   return (
@@ -304,6 +299,7 @@ export default function Tela() {
             </View>
           )}
         </ScrollView>
+        <AlertaPersonalizado alerta={alerta} onFechar={() => setAlerta(null)} />
       </SafeAreaView>
     </ImageBackground>
   );

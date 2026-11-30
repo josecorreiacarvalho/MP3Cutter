@@ -21,7 +21,10 @@ object AudioJoiner {
         val mp3 = File(pasta, "$nome.mp3")
         var bytes = 0L
         try {
-            BufferedOutputStream(FileOutputStream(wav)).use { out ->
+                BufferedOutputStream(
+                    FileOutputStream(wav),
+                    65536
+                ).use { out ->
                 out.write(ByteArray(44))
                 fun escrever(v: Double) {
                     val n = v.roundToInt().coerceIn(-32768, 32767)
@@ -40,7 +43,12 @@ object AudioJoiner {
                     var anteriorD = 0.0
                     var quadros = 0L
                     var destino = 0L
-                    AudioWaveform.extrair(context, uri, 20) { amostra, _, rate, ch ->
+                    AudioWaveform.extrair(
+                        context,
+                        uri,
+                        20,
+                        calcularOndas = false
+                    ) { amostra, _, rate, ch ->
                         require(rate > 0 && ch in 1..2) { "Somente áudio mono ou estéreo é suportado." }
                         if (taxa == 0) { taxa = rate; canais = ch }
                         require(taxa == rate && canais == ch) { "Formato alterado durante a decodificação." }

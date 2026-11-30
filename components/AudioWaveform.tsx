@@ -1,3 +1,4 @@
+
 import { useRef, useState } from "react";
 import { PanResponder, StyleSheet, View, Text } from "react-native";
 
@@ -7,6 +8,7 @@ type Props = {
   inicio: number;
   fim: number;
   posicao: number;
+  nomeAudio?: string;
   fadeIn?: number;
   fadeOut?: number;
   volume?: number;
@@ -22,6 +24,7 @@ export default function AudioWaveform(props: Props) {
     inicio,
     fim,
     posicao,
+    nomeAudio,
     fadeIn = 0,
     fadeOut = 0,
     volume = 1,
@@ -29,8 +32,31 @@ export default function AudioWaveform(props: Props) {
 
   const [largura, setLargura] = useState(0);
 
+  const [arrastando, setArrastando] = useState<
+    "inicio" | "fim" | null
+  >(null);
+
   const dados = useRef({ ...props, largura });
   dados.current = { ...props, largura };
+
+  function formatarTempo(valor: number) {
+    const total = Math.max(
+      0,
+      Math.round((Number.isFinite(valor) ? valor : 0) * 10),
+    );
+
+    const minutos = Math.floor(total / 600);
+    const segundos = Math.floor((total % 600) / 10);
+    const decimal = total % 10;
+
+    return (
+      String(minutos).padStart(2, "0") +
+      ":" +
+      String(segundos).padStart(2, "0") +
+      "." +
+      decimal
+    );
+  }
 
   function criarMarcador(tipo: "inicio" | "fim") {
     let valorInicial = 0;
@@ -42,6 +68,9 @@ export default function AudioWaveform(props: Props) {
 
       onPanResponderGrant: () => {
         valorInicial = dados.current[tipo];
+
+        setArrastando(tipo);
+
         dados.current.onArrastando?.(true);
       },
 
@@ -50,9 +79,11 @@ export default function AudioWaveform(props: Props) {
 
         if (atual.largura <= 0 || atual.duracao <= 0) return;
 
-        const deslocamento = (gesto.dx / atual.largura) * atual.duracao;
+        const deslocamento =
+          (gesto.dx / atual.largura) * atual.duracao;
 
         const valor = valorInicial + deslocamento;
+
         const minimo = Math.min(0.1, atual.duracao);
 
         if (tipo === "inicio") {
@@ -61,43 +92,73 @@ export default function AudioWaveform(props: Props) {
           );
         } else {
           atual.onFimChange(
-            Math.min(atual.duracao, Math.max(valor, atual.inicio + minimo)),
+            Math.min(
+              atual.duracao,
+              Math.max(valor, atual.inicio + minimo),
+            ),
           );
         }
       },
 
       onPanResponderRelease: () => {
+        setArrastando(null);
+
         dados.current.onArrastando?.(false);
       },
 
       onPanResponderTerminate: () => {
+        setArrastando(null);
+
         dados.current.onArrastando?.(false);
       },
     });
   }
 
-  const marcadorInicio = useRef(criarMarcador("inicio")).current;
+  const marcadorInicio = useRef(
+    criarMarcador("inicio"),
+  ).current;
 
-  const marcadorFim = useRef(criarMarcador("fim")).current;
+  const marcadorFim = useRef(
+    criarMarcador("fim"),
+  ).current;
 
   function percentual(valor: number) {
     if (duracao <= 0) return 0;
 
-    return Math.max(0, Math.min(100, (valor / duracao) * 100));
+    return Math.max(
+      0,
+      Math.min(100, (valor / duracao) * 100),
+    );
   }
 
   const inicioPct = percentual(inicio);
   const fimPct = percentual(fim);
   const posicaoPct = percentual(posicao);
 
+  const inicioX = (inicioPct / 100) * largura;
+  const fimX = (fimPct / 100) * largura;
+
+  const tempoSelecionado = Math.max(0, fim - inicio);
+
+  function limitarPosicao(x: number, tamanho: number) {
+    return Math.max(
+      0,
+      Math.min(x - tamanho / 2, largura - tamanho),
+    );
+  }
+
   return (
     <View style={styles.container}>
       <View
         style={styles.grafico}
-        onLayout={(evento) => setLargura(evento.nativeEvent.layout.width)}
+        onLayout={(evento) =>
+          setLargura(evento.nativeEvent.layout.width)
+        }
       >
         {ondas.length === 0 ? (
-          <Text style={styles.mensagem}>Ondas sonoras indisponíveis</Text>
+          <Text style={styles.mensagem}>
+            Ondas sonoras indisponíveis
+          </Text>
         ) : (
           <>
             <View
@@ -111,11 +172,23 @@ export default function AudioWaveform(props: Props) {
               ]}
             />
 
+            {nomeAudio ? (
+              <Text
+                pointerEvents="none"
+                numberOfLines={1}
+                style={styles.nomeAudio}
+              >
+                {nomeAudio}
+              </Text>
+            ) : null}
+
             <View style={styles.ondas} pointerEvents="none">
               {ondas.map((amplitude, index) => {
-                const tempo = ((index + 0.5) / ondas.length) * duracao;
+                const tempo =
+                  ((index + 0.5) / ondas.length) * duracao;
 
-                const selecionado = tempo >= inicio && tempo <= fim;
+                const selecionado =
+                  tempo >= inicio && tempo <= fim;
 
                 let ganho = 1;
 
@@ -124,10 +197,14 @@ export default function AudioWaveform(props: Props) {
                   const tempoFim = fim - tempo;
 
                   const ganhoFadeIn =
-                    fadeIn > 0 ? Math.min(1, tempoInicio / fadeIn) : 1;
+                    fadeIn > 0
+                      ? Math.min(1, tempoInicio / fadeIn)
+                      : 1;
 
                   const ganhoFadeOut =
-                    fadeOut > 0 ? Math.min(1, tempoFim / fadeOut) : 1;
+                    fadeOut > 0
+                      ? Math.min(1, tempoFim / fadeOut)
+                      : 1;
 
                   ganho =
                     Math.max(0, ganhoFadeIn) *
@@ -146,8 +223,13 @@ export default function AudioWaveform(props: Props) {
                       style={[
                         styles.barra,
                         {
-                          height: Math.max(1, amplitudeFinal * 95),
-                          backgroundColor: selecionado ? "#38BDF8" : "#475569",
+                          height: Math.max(
+                            1,
+                            amplitudeFinal * 78,
+                          ),
+                          backgroundColor: selecionado
+                            ? "#38BDF8"
+                            : "#475569",
                         },
                       ]}
                     />
@@ -156,37 +238,123 @@ export default function AudioWaveform(props: Props) {
               })}
             </View>
 
+            <Text
+              pointerEvents="none"
+              style={styles.duracao}
+            >
+              {formatarTempo(tempoSelecionado)}
+            </Text>
+
             <View
               pointerEvents="none"
-              style={[styles.posicao, { left: `${posicaoPct}%` }]}
+              style={[
+                styles.posicao,
+                { left: `${posicaoPct}%` },
+              ]}
             />
 
             <View
               {...marcadorInicio.panHandlers}
-              style={[styles.areaMarcador, { left: `${inicioPct}%` }]}
+              style={[
+                styles.areaMarcador,
+                { left: `${inicioPct}%` },
+                arrastando === "inicio" &&
+                  styles.marcadorAtivo,
+              ]}
             >
-              <View style={styles.marcador}>
-                <View style={styles.alca}>
-                  <View style={styles.risco} />
-                  <View style={styles.risco} />
-                </View>
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.marcador,
+                  styles.marcadorInicio,
+                ]}
+              >
+                <View style={styles.ponto} />
+                <View style={styles.ponto} />
+                <View style={styles.ponto} />
               </View>
             </View>
 
             <View
               {...marcadorFim.panHandlers}
-              style={[styles.areaMarcador, { left: `${fimPct}%` }]}
+              style={[
+                styles.areaMarcador,
+                { left: `${fimPct}%` },
+                arrastando === "fim" &&
+                  styles.marcadorAtivo,
+              ]}
             >
-              <View style={styles.marcador}>
-                <View style={styles.alca}>
-                  <View style={styles.risco} />
-                  <View style={styles.risco} />
-                </View>
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.marcador,
+                  styles.marcadorFim,
+                ]}
+              >
+                <View style={styles.ponto} />
+                <View style={styles.ponto} />
+                <View style={styles.ponto} />
               </View>
             </View>
+
+            {arrastando !== null && (
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.balao,
+                  {
+                    left: limitarPosicao(
+                      arrastando === "inicio"
+                        ? inicioX
+                        : fimX,
+                      70,
+                    ),
+                  },
+                ]}
+              >
+                <Text style={styles.textoBalao}>
+                  {formatarTempo(
+                    arrastando === "inicio" ? inicio : fim,
+                  )}
+                </Text>
+              </View>
+            )}
           </>
         )}
       </View>
+
+      {ondas.length > 0 && (
+        <View style={styles.horarios}>
+          <Text
+            style={[
+              styles.horario,
+              {
+                left: limitarPosicao(inicioX, 68),
+              },
+            ]}
+          >
+            {formatarTempo(inicio)}
+          </Text>
+
+          <Text
+            style={[
+              styles.horario,
+              {
+                left: Math.max(
+                  limitarPosicao(fimX, 68),
+                  Math.min(
+                    largura - 68,
+                    limitarPosicao(inicioX, 68) + 68,
+                  ),
+                ),
+                top: fimX - inicioX < 68 ? 18 : 0,
+              },
+            ]}
+          >
+            {formatarTempo(fim)}
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -195,17 +363,30 @@ const styles = StyleSheet.create({
   container: {
     width: "100%",
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingTop: 28,
+    paddingBottom: 4,
   },
 
   grafico: {
-    height: 120,
+    height: 132,
     backgroundColor: "rgba(7, 17, 31, 0.65)",
-    borderRadius: 12,
+    borderRadius: 9,
     borderWidth: 1,
     borderColor: "rgba(56, 189, 248, 0.25)",
     justifyContent: "center",
     position: "relative",
+  },
+
+  nomeAudio: {
+    position: "absolute",
+    top: 7,
+    left: 12,
+    right: 12,
+    fontFamily: "Poppins_500Medium",
+    fontSize: 11,
+    color: "#E2E8F0",
+    textAlign: "center",
+    zIndex: 2,
   },
 
   ondas: {
@@ -222,60 +403,107 @@ const styles = StyleSheet.create({
   },
 
   barra: {
-    width: "75%",
-    borderRadius: 2,
+    width: "55%",
+    borderRadius: 1,
   },
 
   selecao: {
     position: "absolute",
     top: 0,
     bottom: 0,
-    backgroundColor: "rgba(56, 189, 248, 0.15)",
+    backgroundColor: "rgba(56, 189, 248, 0.13)",
   },
 
   areaMarcador: {
     position: "absolute",
     top: 0,
     bottom: 0,
-    width: 32,
-    marginLeft: -16,
+    width: 30,
+    marginLeft: -15,
     alignItems: "center",
     zIndex: 10,
   },
 
   marcador: {
-    width: 3,
+    width: 7,
     height: "100%",
     backgroundColor: "#38BDF8",
     justifyContent: "center",
     alignItems: "center",
+    gap: 4,
   },
 
-  alca: {
-    width: 16,
-    height: 36,
-    borderRadius: 5,
-    backgroundColor: "#38BDF8",
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 3,
+  marcadorInicio: {
+    borderTopLeftRadius: 5,
+    borderBottomLeftRadius: 5,
   },
 
-  risco: {
-    width: 2,
-    height: 18,
-    borderRadius: 1,
-    backgroundColor: "#07111F",
+  marcadorFim: {
+    borderTopRightRadius: 5,
+    borderBottomRightRadius: 5,
+  },
+
+  marcadorAtivo: {
+    zIndex: 20,
+  },
+
+  ponto: {
+    width: 2.5,
+    height: 2.5,
+    borderRadius: 2,
+    backgroundColor: "#0C304A",
   },
 
   posicao: {
     position: "absolute",
-    top: 0,
-    bottom: 0,
-    width: 2,
-    marginLeft: -1,
+    top: 24,
+    bottom: 24,
+    width: 1,
     backgroundColor: "#FFFFFF",
+  },
+
+  duracao: {
+    position: "absolute",
+    bottom: 5,
+    left: 0,
+    right: 0,
+    textAlign: "center",
+    fontFamily: "Poppins_500Medium",
+    fontSize: 11,
+    color: "#E2E8F0",
+  },
+
+  horarios: {
+    height: 38,
+    marginTop: 5,
+    position: "relative",
+  },
+
+  horario: {
+    position: "absolute",
+    width: 68,
+    textAlign: "center",
+    fontFamily: "Poppins_500Medium",
+    fontSize: 11,
+    color: "#CBD5E1",
+  },
+
+  balao: {
+    position: "absolute",
+    top: -28,
+    width: 70,
+    height: 23,
+    borderRadius: 5,
+    backgroundColor: "#38BDF8",
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 30,
+  },
+
+  textoBalao: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 11,
+    color: "#07111F",
   },
 
   mensagem: {

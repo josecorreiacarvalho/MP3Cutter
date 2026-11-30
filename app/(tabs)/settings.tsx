@@ -1,7 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useState } from "react";
 import {
-  Alert,
   Image,
   ImageBackground,
   Pressable,
@@ -12,24 +11,25 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import {
-  obterPasta,
-  escolherPasta,
-  nomePasta,
-} from "../../armazenamento";
+import { obterPasta, escolherPasta, nomePasta } from "../../armazenamento";
+import AlertaPersonalizado, {
+  type DadosAlerta,
+} from "../../components/AlertaPersonalizado";
 
 export default function SettingsScreen() {
   const [pasta, setPasta] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [alerta, setAlerta] = useState<DadosAlerta | null>(null);
 
   useEffect(() => {
     obterPasta()
       .then(setPasta)
       .catch(() => {
-        Alert.alert(
-          "Atenção",
-          "Não foi possível carregar a pasta."
-        );
+        setAlerta({
+          titulo: "Atenção",
+          mensagem: "Não foi possível carregar a pasta.",
+          tipo: "atencao",
+        });
       });
   }, []);
 
@@ -44,17 +44,18 @@ export default function SettingsScreen() {
       if (resultado) {
         setPasta(resultado);
 
-        Alert.alert(
-          "Pasta configurada",
-          "Os recortes serão salvos nesta pasta."
-        );
+        setAlerta({
+          titulo: "Pasta configurada",
+          mensagem: "Os recortes serão salvos nesta pasta.",
+          tipo: "sucesso",
+        });
       }
     } catch (erro) {
-      Alert.alert(
-        "Atenção",
-        "Não foi possível configurar a pasta.\n" +
-          String(erro)
-      );
+      setAlerta({
+        titulo: "Atenção",
+        mensagem: "Não foi possível configurar a pasta.\n" + String(erro),
+        tipo: "erro",
+      });
     } finally {
       setOcupado(false);
     }
@@ -66,10 +67,7 @@ export default function SettingsScreen() {
       style={styles.background}
       resizeMode="cover"
     >
-            <SafeAreaView
-        style={styles.container}
-        edges={["top", "left", "right"]}
-      >
+      <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
         <View style={styles.tituloContainer}>
           <Image
             source={require("../../assets/images/titulo-ajustes.png")}
@@ -85,15 +83,9 @@ export default function SettingsScreen() {
           {/* Pasta de armazenamento */}
           <View style={styles.card}>
             <View style={styles.cabecalho}>
-              <Ionicons
-                name="folder-open-outline"
-                size={26}
-                color="#38BDF8"
-              />
+              <Ionicons name="folder-open-outline" size={26} color="#38BDF8" />
 
-              <Text style={styles.subtitulo}>
-                Pasta de armazenamento
-              </Text>
+              <Text style={styles.subtitulo}>Pasta de armazenamento</Text>
             </View>
 
             <Text style={styles.descricao}>
@@ -101,17 +93,11 @@ export default function SettingsScreen() {
             </Text>
 
             <View style={styles.pastaCard}>
-              <Ionicons
-                name="folder"
-                size={32}
-                color="#38BDF8"
-              />
+              <Ionicons name="folder" size={32} color="#38BDF8" />
 
               <View style={styles.dados}>
                 <Text style={styles.nome}>
-                  {pasta
-                    ? nomePasta(pasta)
-                    : "Nenhuma pasta configurada"}
+                  {pasta ? nomePasta(pasta) : "Nenhuma pasta configurada"}
                 </Text>
 
                 <Text style={styles.descricao}>
@@ -127,15 +113,9 @@ export default function SettingsScreen() {
               disabled={ocupado}
               onPress={() => configurarPasta(true)}
             >
-              <Ionicons
-                name="folder-open-outline"
-                size={21}
-                color="#FFFFFF"
-              />
+              <Ionicons name="folder-open-outline" size={21} color="#FFFFFF" />
 
-              <Text style={styles.textoBotao}>
-                Criar pasta MP3Cutter
-              </Text>
+              <Text style={styles.textoBotao}>Criar pasta MP3Cutter</Text>
             </Pressable>
 
             <Pressable
@@ -156,11 +136,7 @@ export default function SettingsScreen() {
 
             {pasta && (
               <View style={styles.status}>
-                <Ionicons
-                  name="checkmark-circle"
-                  size={19}
-                  color="#4ADE80"
-                />
+                <Ionicons name="checkmark-circle" size={19} color="#4ADE80" />
 
                 <Text style={styles.descricao}>
                   Salvamento automático configurado
@@ -178,38 +154,25 @@ export default function SettingsScreen() {
                 color="#38BDF8"
               />
 
-              <Text style={styles.subtitulo}>
-                Sobre o aplicativo
-              </Text>
+              <Text style={styles.subtitulo}>Sobre o aplicativo</Text>
             </View>
 
             <Text style={styles.nome}>MP3 Cutter</Text>
 
-            <Text style={styles.descricao}>
-              Seu editor de áudio.
-            </Text>
+            <Text style={styles.descricao}>Seu editor de áudio.</Text>
 
-            <Text style={styles.versao}>
-              Versão 1.0.0
-            </Text>
+            <Text style={styles.versao}>Versão 1.0.0</Text>
           </View>
 
           {/* Desenvolvimento */}
           <View style={styles.card}>
-
             <View style={styles.desenvolvedor}>
               <View style={styles.dados}>
-                <Text style={styles.descricao}>
-                  Desenvolvido por
-                </Text>
+                <Text style={styles.descricao}>Desenvolvido por</Text>
 
-                <Text style={styles.nome}>
-                  José C Carvalho
-                </Text>
+                <Text style={styles.nome}>José C Carvalho</Text>
 
-                <Text style={styles.descricao}>
-                  Desenvolvedor
-                </Text>
+                <Text style={styles.descricao}>Desenvolvedor</Text>
 
                 <Image
                   source={require("../../assets/images/rubrica-dark.png")}
@@ -226,6 +189,8 @@ export default function SettingsScreen() {
             </View>
           </View>
         </ScrollView>
+
+        <AlertaPersonalizado alerta={alerta} onFechar={() => setAlerta(null)} />
       </SafeAreaView>
     </ImageBackground>
   );
@@ -300,18 +265,18 @@ const styles = StyleSheet.create({
     color: "#38BDF8",
   },
 
-pastaCard: {
-  flexDirection: "row",
-  alignItems: "center",
-  gap: 8,
-  paddingVertical: 5,
-  paddingHorizontal: 10,
-  marginVertical: 2,
-  borderRadius: 13,
-  backgroundColor: "rgba(7, 17, 31, 0.45)",
-  borderWidth: 1,
-  borderColor: "rgba(56, 189, 248, 0.25)",
-},
+  pastaCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    marginVertical: 2,
+    borderRadius: 13,
+    backgroundColor: "rgba(7, 17, 31, 0.45)",
+    borderWidth: 1,
+    borderColor: "rgba(56, 189, 248, 0.25)",
+  },
 
   botao: {
     backgroundColor: "#0369A1",

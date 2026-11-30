@@ -1,4 +1,7 @@
 
+import AlertaPersonalizado, {
+  type DadosAlerta,
+} from "../components/AlertaPersonalizado";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
@@ -6,7 +9,6 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { useCallback, useState } from "react";
 import {
-  Alert,
   ImageBackground,
   Pressable,
   ScrollView,
@@ -24,6 +26,8 @@ export default function RecortesScreen() {
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
 
+  const [alerta, setAlerta] = useState<DadosAlerta | null>(null);
+
   const player = useAudioPlayer(null);
   const status = useAudioPlayerStatus(player);
 
@@ -38,7 +42,11 @@ export default function RecortesScreen() {
     try {
       setArquivos(await listarRecortes());
     } catch (e) {
-      Alert.alert("Erro", String(e));
+      setAlerta({
+        titulo: "Erro",
+        mensagem: String(e),
+        tipo: "erro",
+      });
     } finally {
       setCarregando(false);
     }
@@ -68,7 +76,11 @@ export default function RecortesScreen() {
         player.play();
       }
     } catch (e) {
-      Alert.alert("Erro", String(e));
+      setAlerta({
+        titulo: "Erro",
+        mensagem: String(e),
+        tipo: "erro",
+      });
     }
   }
 
@@ -90,22 +102,29 @@ export default function RecortesScreen() {
         });
       }
     } catch (e) {
-      Alert.alert("Erro ao compartilhar", String(e));
+      setAlerta({
+        titulo: "Erro ao compartilhar",
+        mensagem: String(e),
+        tipo: "erro",
+      });
     }
   }
 
   function excluir(uri: string) {
-    Alert.alert(
-      "Excluir recorte",
-      `Deseja excluir "${nomeArquivo(uri)}"?`,
-      [
+    setAlerta({
+      titulo: "Excluir recorte",
+      mensagem: `Deseja excluir "${nomeArquivo(uri)}"?`,
+      tipo: "excluir",
+
+      botoes: [
         {
-          text: "Cancelar",
-          style: "cancel",
+          texto: "Cancelar",
+          estilo: "cancelar",
         },
         {
-          text: "Excluir",
-          style: "destructive",
+          texto: "Excluir",
+          estilo: "destrutivo",
+
           onPress: async () => {
             try {
               if (selecionado === uri) {
@@ -115,13 +134,18 @@ export default function RecortesScreen() {
 
               await FileSystem.deleteAsync(uri);
               await carregar();
+
             } catch (e) {
-              Alert.alert("Erro ao excluir", String(e));
+              setAlerta({
+                titulo: "Erro ao excluir",
+                mensagem: String(e),
+                tipo: "erro",
+              });
             }
           },
         },
-      ]
-    );
+      ],
+    });
   }
 
   return (
@@ -251,6 +275,12 @@ export default function RecortesScreen() {
             })
           )}
         </ScrollView>
+
+        <AlertaPersonalizado
+          alerta={alerta}
+          onFechar={() => setAlerta(null)}
+        />
+
       </SafeAreaView>
     </ImageBackground>
   );

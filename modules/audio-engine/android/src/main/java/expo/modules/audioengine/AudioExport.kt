@@ -30,10 +30,18 @@ object AudioExport {
         var bytes = 0L
 
         try {
-            BufferedOutputStream(FileOutputStream(arquivo)).use { out ->
+                BufferedOutputStream(
+             FileOutputStream(arquivo),
+              65536
+          ).use { out ->
                 out.write(ByteArray(44))
 
-                AudioWaveform.extrair(context, uri, 20) { amostra, tempo, rate, ch ->
+                AudioWaveform.extrair(
+                            context,
+                            uri,
+                            20,
+                            calcularOndas = false
+                        ) { amostra, tempo, rate, ch ->
                     val t = tempo / 1000000.0
 
                     if (t >= inicio && t < fim) {
