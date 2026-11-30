@@ -18,6 +18,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import AudioEngine from "../modules/audio-engine";
 import { obterPasta, salvarRecorte } from "../armazenamento";
+import { selecionarArquivo } from "../modules/audio-engine/seletor";
 
 export default function Tela() {
   const router = useRouter();
@@ -39,7 +40,7 @@ export default function Tela() {
   }
   async function selecionar() {
     try {
-      const r = await DocumentPicker.getDocumentAsync({
+      const r = await selecionarArquivo({
         type: unir ? "audio/*" : "video/*",
         multiple: unir,
         copyToCacheDirectory: true,

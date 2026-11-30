@@ -18,6 +18,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import AudioEngine from "../modules/audio-engine";
 import { obterPasta, salvarRecorte } from "../armazenamento";
+import { selecionarArquivo } from "../modules/audio-engine/seletor";
 
 export default function ConverterScreen() {
   const router = useRouter();
@@ -41,7 +42,7 @@ export default function ConverterScreen() {
 
   async function selecionar() {
     try {
-      const r = await DocumentPicker.getDocumentAsync({
+      const r = await selecionarArquivo({
         type: "video/*",
         multiple: false,
         copyToCacheDirectory: true,

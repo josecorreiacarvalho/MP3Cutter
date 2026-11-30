@@ -19,6 +19,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { obterPasta, salvarRecorte } from "../../armazenamento";
+import { selecionarArquivo } from "../../modules/audio-engine/seletor";
 
 export default function AudiosScreen() {
   const [audio, setAudio] = useState<DocumentPicker.DocumentPickerAsset | null>(
@@ -258,7 +259,7 @@ export default function AudiosScreen() {
 
   async function selecionarAudio() {
     try {
-      const resultado = await DocumentPicker.getDocumentAsync({
+      const resultado = await selecionarArquivo({
         type: "audio/*",
         copyToCacheDirectory: true,
         multiple: false,

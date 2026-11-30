@@ -1,6 +1,24 @@
 import { requireOptionalNativeModule } from "expo";
 
+export type ArchiveAsset = {
+  uri: string;
+  name: string;
+  size: number;
+  mimeType: string;
+};
+
+export type ArchivePickerResult = {
+  available: boolean;
+  canceled: boolean;
+  assets: ArchiveAsset[];
+};
+
 type AudioEngineModule = {
+  abrirArchive(
+    tipo: "audio" | "video",
+    multiplo: boolean
+  ): Promise<ArchivePickerResult>;
+
   verificar(): Promise<boolean>;
 
   extrairOndas(
