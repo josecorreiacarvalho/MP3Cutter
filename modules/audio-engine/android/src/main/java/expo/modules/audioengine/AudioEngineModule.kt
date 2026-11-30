@@ -62,7 +62,7 @@ class AudioEngineModule : Module() {
                         pickerPromise = promise
 
                         try {
-                            activity.startActivityForResult(
+                            appContext.throwingActivity.startActivityForResult(
                                 intent,
                                 pickerRequestCode
                             )
