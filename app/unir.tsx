@@ -28,7 +28,7 @@ export default function Tela() {
     DocumentPicker.DocumentPickerAsset[]
   >([]);
   const [nome, setNome] = useState("");
-  const [qualidade, setQualidade] = useState(320);
+  const [qualidade, setQualidade] = useState(128);
   const [ocupado, setOcupado] = useState(false);
   const [resultado, setResultado] = useState<string | null>(null);
   const player = useAudioPlayer(null);

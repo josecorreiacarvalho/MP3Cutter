@@ -161,7 +161,7 @@ export default function SettingsScreen() {
 
             <Text style={styles.descricao}>Seu editor de áudio.</Text>
 
-            <Text style={styles.versao}>Versão 1.0.0</Text>
+            <Text style={styles.versao}>Versão 1.8</Text>
           </View>
 
           {/* Desenvolvimento */}
