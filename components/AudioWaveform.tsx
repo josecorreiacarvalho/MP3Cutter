@@ -225,7 +225,7 @@ export default function AudioWaveform(props: Props) {
                         {
                           height: Math.max(
                             1,
-                            amplitudeFinal * 78,
+                            amplitudeFinal * 42,
                           ),
                           backgroundColor: selecionado
                             ? "#38BDF8"
@@ -362,13 +362,13 @@ export default function AudioWaveform(props: Props) {
 const styles = StyleSheet.create({
   container: {
     width: "100%",
-    paddingHorizontal: 16,
-    paddingTop: 28,
+    paddingHorizontal: 8,
+    paddingTop: 4,
     paddingBottom: 4,
   },
 
   grafico: {
-    height: 132,
+    height: 88,
     backgroundColor: "rgba(7, 17, 31, 0.65)",
     borderRadius: 9,
     borderWidth: 1,
@@ -456,8 +456,8 @@ const styles = StyleSheet.create({
 
   posicao: {
     position: "absolute",
-    top: 24,
-    bottom: 24,
+    top: 0,
+    bottom: 0,
     width: 1,
     backgroundColor: "#FFFFFF",
   },
@@ -474,7 +474,7 @@ const styles = StyleSheet.create({
   },
 
   horarios: {
-    height: 38,
+    height: 36,
     marginTop: 5,
     position: "relative",
   },

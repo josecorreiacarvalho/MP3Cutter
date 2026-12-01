@@ -220,14 +220,38 @@ class AudioEngineModule : Module() {
         }
 
         AsyncFunction("verificar") { true }
+AsyncFunction("extrairOndas") {
+    uri: String, quantidade: Int, promise: Promise ->
 
-        AsyncFunction("extrairOndas") { uri: String, quantidade: Int ->
-            val context = appContext.reactContext
-                ?: error("Contexto indisponível.")
+    val context = appContext.reactContext
 
-            AudioWaveform.extrair(context, uri, quantidade)
-        }
+    if (context == null) {
+        promise.reject(
+            "WAVEFORM_ERROR",
+            "Contexto indisponível.",
+            null
+        )
+    } else {
+        Thread {
+            try {
+                val ondas = AudioWaveform.extrair(
+                    context,
+                    uri,
+                    quantidade
+                )
 
+                promise.resolve(ondas)
+
+            } catch (error: Exception) {
+                promise.reject(
+                    "WAVEFORM_ERROR",
+                    error.message,
+                    error
+                )
+            }
+        }.start()
+    }
+}
         AsyncFunction("recortar") {
             uri: String, inicio: Double, fim: Double,
             fadeIn: Double, fadeOut: Double, volume: Double ->

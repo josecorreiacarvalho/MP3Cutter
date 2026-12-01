@@ -8,7 +8,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import Slider from "@react-native-community/slider";
 import * as DocumentPicker from "expo-document-picker";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   Image,
   ImageBackground,
@@ -24,6 +25,9 @@ import { obterPasta, salvarRecorte } from "../../armazenamento";
 import { selecionarArquivo } from "../../modules/audio-engine/seletor";
 
 export default function AudiosScreen() {
+  const router = useRouter();
+  const { arquivo: arquivoRecebido, selecao } = useLocalSearchParams<{ arquivo?: string; selecao?: string }>();
+  const ultimaSelecao = useRef<string | null>(null);
   const [audio, setAudio] = useState<DocumentPicker.DocumentPickerAsset | null>(
     null,
   );
@@ -31,8 +35,6 @@ export default function AudiosScreen() {
   const player = useAudioPlayer(null, { updateInterval: 50 });
   const status = useAudioPlayerStatus(player);
 
-  const [arrastando, setArrastando] = useState(false);
-  const [posicao, setPosicao] = useState(0);
 
   const [alerta, setAlerta] = useState<DadosAlerta | null>(null);
 
@@ -49,7 +51,7 @@ export default function AudiosScreen() {
   const [exportado, setExportado] = useState<string | null>(null);
 
   const [formato, setFormato] = useState<"mp3" | "wav">("mp3");
-  const [qualidade, setQualidade] = useState(320);
+  const [qualidade, setQualidade] = useState(128);
   const [nomeArquivo, setNomeArquivo] = useState("");
   const duracao = status.duration || 0;
   const limiteFade = Math.min(30, Math.max(0, Math.floor(fim - inicio)));
@@ -158,15 +160,12 @@ export default function AudiosScreen() {
   }
 
   function alterarInicio(valor: number) {
-    player.pause();
-    setPrevia(false);
     const novo = Math.max(0, Math.min(valor, fim - 0.1));
     setInicio(novo);
+    if (previa && status.currentTime < novo) void player.seekTo(novo);
   }
 
   function alterarFim(valor: number) {
-    player.pause();
-    setPrevia(false);
     setFim(Math.min(duracao, Math.max(valor, inicio + 0.1)));
   }
 
@@ -257,19 +256,44 @@ export default function AudiosScreen() {
     }
   }
 
-  function formatarTempo(segundos: number) {
-    const total = Math.floor(
-      Number.isFinite(segundos) ? Math.max(0, segundos) : 0,
-    );
-
-    const minutos = Math.floor(total / 60);
-    const restante = total % 60;
-
-    return `${String(minutos).padStart(2, "0")}:${String(restante).padStart(
-      2,
-      "0",
-    )}`;
+  function tempoPreciso(segundos: number) {
+    const decimos = Math.round(Math.max(0, segundos) * 10);
+    return `${String(Math.floor(decimos / 600)).padStart(2, "0")}:${String(Math.floor(decimos / 10) % 60).padStart(2, "0")}.${decimos % 10}`;
   }
+
+  const carregarAudio = useCallback((arquivo: DocumentPicker.DocumentPickerAsset) => {
+    player.pause();
+    inicializado.current = false;
+    player.replace({ uri: arquivo.uri });
+
+    setInicio(0);
+    setFim(0);
+    setPrevia(false);
+    setExportado(null);
+    setNomeArquivo(arquivo.name.replace(/\.[^.]+$/, "") + " - Recorte");
+    setAudio(arquivo);
+  }, [player]);
+
+  useEffect(() => {
+    if (!arquivoRecebido || !selecao || ultimaSelecao.current === selecao) return;
+    ultimaSelecao.current = selecao;
+
+    try {
+      const arquivo = JSON.parse(arquivoRecebido) as DocumentPicker.DocumentPickerAsset;
+      if (typeof arquivo?.uri !== "string" || typeof arquivo?.name !== "string") {
+        throw new Error("Arquivo de áudio inválido.");
+      }
+      carregarAudio(arquivo);
+    } catch (error) {
+      setAlerta({
+        titulo: "Erro ao carregar áudio",
+        mensagem: error instanceof Error ? error.message : String(error),
+        tipo: "erro",
+      });
+    } finally {
+      router.setParams({ arquivo: "", selecao: "" });
+    }
+  }, [arquivoRecebido, selecao, carregarAudio, router]);
 
   async function selecionarAudio() {
     try {
@@ -281,20 +305,7 @@ export default function AudiosScreen() {
 
       if (resultado.canceled) return;
 
-      const arquivo = resultado.assets[0];
-
-      player.pause();
-      inicializado.current = false;
-      player.replace({ uri: arquivo.uri });
-
-      setPosicao(0);
-      setArrastando(false);
-      setInicio(0);
-      setFim(0);
-      setPrevia(false);
-      setExportado(null);
-      setNomeArquivo(arquivo.name.replace(/\.[^.]+$/, "") + " - Recorte");
-      setAudio(arquivo);
+      carregarAudio(resultado.assets[0]);
     } catch (error) {
       console.error("ERRO AO SELECIONAR ÁUDIO:", error);
 
@@ -306,25 +317,6 @@ export default function AudiosScreen() {
     }
   }
 
-  async function alternarReproducao() {
-    await ouvirTrecho();
-  }
-
-  async function avancar() {
-    if (!status.isLoaded || iniciando.current) return;
-    const destino = Math.min(posicaoLimitada + 10, fim);
-    if (destino >= fim) {
-      player.pause();
-      setPrevia(false);
-    }
-    await player.seekTo(destino);
-  }
-
-  async function retroceder() {
-    if (!status.isLoaded || iniciando.current) return;
-    await player.seekTo(Math.max(posicaoLimitada - 10, inicio));
-  }
-
   function removerAudio() {
     player.pause();
     player.replace(null);
@@ -332,8 +324,6 @@ export default function AudiosScreen() {
     setPrevia(false);
     setExportado(null);
     setAudio(null);
-    setPosicao(0);
-    setArrastando(false);
   }
 
   return (
@@ -352,11 +342,12 @@ export default function AudiosScreen() {
         </View>
 
         <ScrollView
+          style={styles.rolagem}
           scrollEnabled={!marcador}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.conteudo}
         >
-          <View style={styles.card}>
+          {!audio && <View style={styles.card}>
             <Ionicons name="musical-notes-outline" size={48} color="#38BDF8" />
 
             <Text style={styles.texto}>Meus áudios</Text>
@@ -374,118 +365,20 @@ export default function AudiosScreen() {
 
               <Text style={styles.textoBotao}>Selecionar áudio</Text>
             </Pressable>
-          </View>
+          </View>}
 
           {audio && (
             <View style={styles.cardAudio}>
               <View style={styles.cabecalhoAudio}>
-                <Ionicons name="musical-note" size={32} color="#38BDF8" />
-
-                <View style={styles.dadosAudio}>
-                  <Text style={styles.nomeAudio} numberOfLines={2}>
-                    {audio.name}
-                  </Text>
-
-                  <Text style={styles.descricao}>
-                    {audio.size != null
-                      ? `${(audio.size / 1024 / 1024).toFixed(2)} MB`
-                      : "Áudio selecionado"}
-                  </Text>
-                </View>
-
+                <Text style={[styles.texto, { flex: 1 }]}>Recortar áudio</Text>
+                <Pressable onPress={selecionarAudio} disabled={ocupado} style={styles.ferramenta}>
+                  <Ionicons name="folder-open-outline" size={18} color="#FFFFFF" />
+                  <Text style={styles.tempo}>Trocar</Text>
+                </Pressable>
                 <Pressable onPress={removerAudio} disabled={ocupado}>
-                  <Ionicons
-                    name="close-circle-outline"
-                    size={26}
-                    color="#F87171"
-                  />
+                  <Ionicons name="close-circle-outline" size={25} color="#F87171" />
                 </Pressable>
               </View>
-
-              <View style={styles.player}>
-                <Slider
-                  style={styles.slider}
-                  minimumValue={inicio}
-                  maximumValue={fim > inicio ? fim : inicio + 0.1}
-                  value={arrastando ? posicao : posicaoLimitada}
-                  minimumTrackTintColor="#38BDF8"
-                  maximumTrackTintColor="#475569"
-                  thumbTintColor="#38BDF8"
-                  disabled={!status.isLoaded}
-                  onSlidingStart={(valor) => {
-                    setPosicao(valor);
-                    setArrastando(true);
-                  }}
-                  onValueChange={(valor) => {
-                    setPosicao(valor);
-                  }}
-                  onSlidingComplete={async (valor) => {
-                    try {
-                      await player.seekTo(
-                        Math.max(inicio, Math.min(fim, valor)),
-                      );
-                    } finally {
-                      setArrastando(false);
-                    }
-                  }}
-                />
-
-                <View style={styles.tempos}>
-                  <Text style={styles.tempo}>
-                    {formatarTempo(arrastando ? posicao : posicaoLimitada)}
-                  </Text>
-
-                  <Text style={styles.tempo}>{formatarTempo(fim)}</Text>
-                </View>
-
-                <View style={styles.controles}>
-                  <Pressable
-                    style={styles.botaoControle}
-                    onPress={retroceder}
-                    disabled={!status.isLoaded}
-                  >
-                    <Ionicons
-                      name="play-back-outline"
-                      size={28}
-                      color="#E2E8F0"
-                    />
-
-                    <Text style={styles.segundos}>10s</Text>
-                  </Pressable>
-
-                  <Pressable
-                    style={styles.botaoPlay}
-                    onPress={alternarReproducao}
-                    disabled={!status.isLoaded}
-                  >
-                    <Ionicons
-                      name={status.playing ? "pause" : "play"}
-                      size={32}
-                      color="#FFFFFF"
-                    />
-                  </Pressable>
-
-                  <Pressable
-                    style={styles.botaoControle}
-                    onPress={avancar}
-                    disabled={!status.isLoaded}
-                  >
-                    <Ionicons
-                      name="play-forward-outline"
-                      size={28}
-                      color="#E2E8F0"
-                    />
-
-                    <Text style={styles.segundos}>10s</Text>
-                  </Pressable>
-                </View>
-              </View>
-            </View>
-          )}
-
-          {audio && duracao > 0 && (
-            <View style={styles.cardAudio}>
-              <Text style={styles.texto}>Recortar audio</Text>
 
               {mensagem ? (
                 <Text style={styles.descricao}>{mensagem}</Text>
@@ -506,35 +399,15 @@ export default function AudiosScreen() {
                 onArrastando={setMarcador}
               />
 
-              <Text style={styles.tempo}>Inicio: {inicio.toFixed(1)} s</Text>
-
-              <Slider
-                minimumValue={0}
-                maximumValue={duracao}
-                value={inicio}
-                onValueChange={alterarInicio}
-                minimumTrackTintColor="#38BDF8"
-                thumbTintColor="#38BDF8"
-              />
-
-              <Text style={styles.tempo}>Fim: {fim.toFixed(1)} s</Text>
-
-              <Slider
-                minimumValue={0}
-                maximumValue={duracao}
-                value={fim}
-                onValueChange={alterarFim}
-                minimumTrackTintColor="#38BDF8"
-                thumbTintColor="#38BDF8"
-              />
-
-              <Text style={styles.tempo}>
-                Duracao do recorte: {(fim - inicio).toFixed(1)} s
-              </Text>
-
-              <Text style={styles.tempo}>Fade In: {fadeIn} s</Text>
-
-              <Slider
+              <Pressable style={styles.playRecorte} onPress={ouvirTrecho} disabled={ocupado || !status.isLoaded || fim <= inicio}>
+                <Ionicons name={status.playing ? "pause" : "play"} size={22} color="#FFFFFF" />
+                <Text style={styles.textoBotao}>{status.playing ? "Parar prévia" : "Ouvir trecho"}</Text>
+                <Text style={styles.tempo}>{tempoPreciso(posicaoLimitada)}</Text>
+              </Pressable>
+              <View style={styles.linhaEfeito}>
+              <Text style={styles.rotuloEfeito}>Fade In: {fadeIn} s</Text>
+<Slider
+                style={styles.sliderEfeito}
                 minimumValue={0}
                 maximumValue={limiteFade || 1}
                 disabled={limiteFade === 0}
@@ -543,10 +416,12 @@ export default function AudiosScreen() {
                 onValueChange={(v) => setFadeIn(Math.min(v, limiteFade))}
                 thumbTintColor="#38BDF8"
               />
+              </View>
 
-              <Text style={styles.tempo}>Fade Out: {fadeOut} s</Text>
-
-              <Slider
+              <View style={styles.linhaEfeito}>
+              <Text style={styles.rotuloEfeito}>Fade Out: {fadeOut} s</Text>
+<Slider
+                style={styles.sliderEfeito}
                 minimumValue={0}
                 maximumValue={limiteFade || 1}
                 disabled={limiteFade === 0}
@@ -555,12 +430,14 @@ export default function AudiosScreen() {
                 onValueChange={(v) => setFadeOut(Math.min(v, limiteFade))}
                 thumbTintColor="#38BDF8"
               />
+              </View>
 
-              <Text style={styles.tempo}>
+              <View style={styles.linhaEfeito}>
+              <Text style={styles.rotuloEfeito}>
                 Volume: {Math.round(volume * 100)}%
               </Text>
-
-              <Slider
+<Slider
+                style={styles.sliderEfeito}
                 minimumValue={0}
                 maximumValue={1}
                 step={0.05}
@@ -568,17 +445,12 @@ export default function AudiosScreen() {
                 onValueChange={setVolume}
                 thumbTintColor="#38BDF8"
               />
+              </View>
 
-              <Pressable
-                style={styles.botao}
-                onPress={ouvirTrecho}
-                disabled={ocupado}
-              >
-                <Text style={styles.textoBotao}>
-                  {previa ? "Parar previa" : "Ouvir trecho"}
-                </Text>
-              </Pressable>
-
+            </View>
+          )}
+          {audio && duracao > 0 && (
+            <View style={styles.cardAudio}>
               <Text style={styles.texto}>Salvar recorte</Text>
               <Text style={styles.tempo}>Nome do arquivo</Text>
               <TextInput
@@ -663,12 +535,30 @@ export default function AudiosScreen() {
 }
 
 const styles = StyleSheet.create({
+  linhaEfeito: { flexDirection: "row", alignItems: "center", minHeight: 34 },
+  rotuloEfeito: { width: 105, fontFamily: "Poppins_500Medium", fontSize: 11, color: "#CBD5E1" },
+  sliderEfeito: { flex: 1, height: 34 },
+  ferramentas: { flexDirection: "row", gap: 8 },
+  ferramenta: {
+    flexDirection: "row", alignItems: "center", justifyContent: "center",
+    gap: 5, paddingHorizontal: 12, minHeight: 34, borderRadius: 12,
+    backgroundColor: "rgba(7, 17, 31, 0.55)",
+  },
+  intervalo: {
+    alignSelf: "flex-start", paddingHorizontal: 14, paddingVertical: 9,
+    borderRadius: 12, backgroundColor: "rgba(7, 17, 31, 0.55)",
+  },
+  playRecorte: {
+    minHeight: 40, borderRadius: 12, backgroundColor: "#0369A1",
+    flexDirection: "row", gap: 8,
+    alignItems: "center", justifyContent: "center",
+  },
   campoNome: {
     backgroundColor: "rgba(7, 17, 31, 0.55)",
     borderWidth: 1,
     borderColor: "rgba(56, 189, 248, 0.35)",
     borderRadius: 12,
-    padding: 12,
+    padding: 8,
     color: "#FFFFFF",
     fontFamily: "Poppins_400Regular",
     fontSize: 13,
@@ -680,7 +570,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#475569",
     borderRadius: 12,
-    paddingVertical: 12,
+    paddingVertical: 8,
     alignItems: "center",
   },
   opcaoAtiva: { backgroundColor: "#0369A1", borderColor: "#38BDF8" },
@@ -698,17 +588,21 @@ const styles = StyleSheet.create({
   tituloContainer: {
     alignItems: "center",
     paddingTop: 35,
-    paddingBottom: 65,
+    paddingBottom: 7,
   },
 
   titulo: {
     width: "80%",
-    height: 60,
+    height: 52,
   },
 
+  rolagem: {
+    flex: 1,
+    marginBottom: 70,
+  },
   conteudo: {
-    gap: 12,
-    paddingBottom: 100,
+    gap: 8,
+    paddingBottom: 0,
   },
 
   card: {
@@ -737,14 +631,14 @@ const styles = StyleSheet.create({
   botao: {
     backgroundColor: "#0369A1",
     borderRadius: 13,
-    paddingVertical: 12,
+    paddingVertical: 8,
     paddingHorizontal: 20,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     alignSelf: "stretch",
     gap: 10,
-    marginTop: 8,
+    marginTop: 2,
   },
 
   textoBotao: {
@@ -758,8 +652,8 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     borderWidth: 1,
     borderColor: "rgba(56, 189, 248, 0.35)",
-    padding: 15,
-    gap: 15,
+    padding: 8,
+    gap: 4,
   },
 
   cabecalhoAudio: {
@@ -781,12 +675,12 @@ const styles = StyleSheet.create({
   },
 
   player: {
-    gap: 5,
+    gap: 0,
   },
 
   slider: {
     width: "100%",
-    height: 35,
+    height: 28,
   },
 
   tempos: {
@@ -806,22 +700,22 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     gap: 30,
-    marginTop: 12,
-    marginBottom: 5,
+    marginTop: 4,
+    marginBottom: 0,
   },
 
   botaoControle: {
     width: 50,
-    height: 55,
+    height: 42,
     alignItems: "center",
     justifyContent: "center",
     gap: 2,
   },
 
   botaoPlay: {
-    width: 65,
-    height: 65,
-    borderRadius: 33,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: "#0369A1",
     borderWidth: 1,
     borderColor: "#38BDF8",

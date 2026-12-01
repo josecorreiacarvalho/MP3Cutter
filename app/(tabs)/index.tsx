@@ -1,4 +1,3 @@
-
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import {
@@ -11,9 +10,44 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useRef } from "react";
+import { Alert } from "react-native";
+import { selecionarArquivo } from "../../modules/audio-engine/seletor";
 
 export default function HomeScreen() {
   const router = useRouter();
+  const selecionando = useRef(false);
+
+  async function abrirAudio() {
+    if (selecionando.current) return;
+
+    selecionando.current = true;
+
+    try {
+      const resultado = await selecionarArquivo({
+        type: "audio/*",
+        multiple: false,
+        copyToCacheDirectory: true,
+      });
+
+      if (resultado.canceled) return;
+
+      router.push({
+        pathname: "/(tabs)/audios",
+        params: {
+          arquivo: JSON.stringify(resultado.assets[0]),
+          selecao: String(Date.now()),
+        },
+      });
+    } catch (error) {
+      Alert.alert(
+        "Erro ao selecionar áudio",
+        error instanceof Error ? error.message : String(error),
+      );
+    } finally {
+      selecionando.current = false;
+    }
+  }
 
   return (
     <ImageBackground
@@ -37,21 +71,15 @@ export default function HomeScreen() {
           {/* Cortar áudio */}
           <Pressable
             style={styles.cardPrincipal}
-            onPress={() => router.push("/(tabs)/audios")}
+            onPress={abrirAudio}
           >
             <View style={styles.linha}>
               <View style={styles.icone}>
-                <Ionicons
-                  name="cut-outline"
-                  size={32}
-                  color="#38BDF8"
-                />
+                <Ionicons name="cut-outline" size={32} color="#38BDF8" />
               </View>
 
               <View style={styles.informacoes}>
-                <Text style={styles.cardTitulo}>
-                  Cortar áudio
-                </Text>
+                <Text style={styles.cardTitulo}>Cortar áudio</Text>
 
                 <Text style={styles.descricao}>
                   Recorte suas músicas e áudios.
@@ -65,28 +93,18 @@ export default function HomeScreen() {
                   key={i}
                   style={{
                     width: 3,
-                    height:
-                      8 + Math.abs(Math.sin(i * 1.8)) * 36,
+                    height: 8 + Math.abs(Math.sin(i * 1.8)) * 36,
                     borderRadius: 3,
-                    backgroundColor:
-                      i > 8 && i < 36
-                        ? "#38BDF8"
-                        : "#334155",
+                    backgroundColor: i > 8 && i < 36 ? "#38BDF8" : "#334155",
                   }}
                 />
               ))}
             </View>
 
             <View style={styles.botao}>
-              <Ionicons
-                name="folder-open-outline"
-                size={21}
-                color="#FFFFFF"
-              />
+              <Ionicons name="folder-open-outline" size={21} color="#FFFFFF" />
 
-              <Text style={styles.botaoTexto}>
-                Selecionar áudio
-              </Text>
+              <Text style={styles.botaoTexto}>Selecionar áudio</Text>
             </View>
           </Pressable>
 
@@ -96,28 +114,16 @@ export default function HomeScreen() {
             onPress={() => router.push("/recortes")}
           >
             <View style={styles.icone}>
-              <Ionicons
-                name="folder-open-outline"
-                size={28}
-                color="#38BDF8"
-              />
+              <Ionicons name="folder-open-outline" size={28} color="#38BDF8" />
             </View>
 
             <View style={styles.informacoes}>
-              <Text style={styles.cardTitulo}>
-                Meus recortes
-              </Text>
+              <Text style={styles.cardTitulo}>Meus recortes</Text>
 
-              <Text style={styles.descricao}>
-                Acesse seus áudios salvos.
-              </Text>
+              <Text style={styles.descricao}>Acesse seus áudios salvos.</Text>
             </View>
 
-            <Ionicons
-              name="chevron-forward"
-              size={22}
-              color="#94A3B8"
-            />
+            <Ionicons name="chevron-forward" size={22} color="#94A3B8" />
           </Pressable>
 
           {/* Converter áudio */}
@@ -134,50 +140,29 @@ export default function HomeScreen() {
             </View>
 
             <View style={styles.informacoes}>
-              <Text style={styles.cardTitulo}>
-                Converter áudio
-              </Text>
+              <Text style={styles.cardTitulo}>Converter áudio</Text>
 
-              <Text style={styles.descricao}>
-                Transforme vídeos em MP3.
-              </Text>
+              <Text style={styles.descricao}>Transforme vídeos em MP3.</Text>
             </View>
 
-            <Ionicons
-              name="chevron-forward"
-              size={22}
-              color="#94A3B8"
-            />
+            <Ionicons name="chevron-forward" size={22} color="#94A3B8" />
           </Pressable>
 
           {/* Unir áudios */}
-          <Pressable
-            style={styles.card}
-            onPress={() => router.push("/unir")}
-          >
+          <Pressable style={styles.card} onPress={() => router.push("/unir")}>
             <View style={styles.icone}>
-              <Ionicons
-                name="git-merge-outline"
-                size={28}
-                color="#38BDF8"
-              />
+              <Ionicons name="git-merge-outline" size={28} color="#38BDF8" />
             </View>
 
             <View style={styles.informacoes}>
-              <Text style={styles.cardTitulo}>
-                Unir áudios
-              </Text>
+              <Text style={styles.cardTitulo}>Unir áudios</Text>
 
               <Text style={styles.descricao}>
                 Junte músicas em um único arquivo.
               </Text>
             </View>
 
-            <Ionicons
-              name="chevron-forward"
-              size={22}
-              color="#94A3B8"
-            />
+            <Ionicons name="chevron-forward" size={22} color="#94A3B8" />
           </Pressable>
         </ScrollView>
       </SafeAreaView>

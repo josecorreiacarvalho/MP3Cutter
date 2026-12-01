@@ -1,13 +1,24 @@
 import * as DocumentPicker from "expo-document-picker";
 import AudioEngine from "./index";
 
+let selecionando = false;
+
 export async function selecionarArquivo(
   options: DocumentPicker.DocumentPickerOptions,
 ): Promise<DocumentPicker.DocumentPickerResult> {
-  const tipo = options.type === "video/*" ? "video" : "audio";
+  if (selecionando) {
+    return {
+      canceled: true,
+      assets: null,
+    };
+  }
 
-  if (AudioEngine?.abrirArchive) {
-    try {
+  selecionando = true;
+
+  try {
+    const tipo = options.type === "video/*" ? "video" : "audio";
+
+    if (AudioEngine?.abrirArchive) {
       const resultado = await AudioEngine.abrirArchive(
         tipo,
         options.multiple ?? false,
@@ -29,10 +40,10 @@ export async function selecionarArquivo(
           })),
         };
       }
-    } catch (error) {
-      console.warn("Falha ao abrir Archive:", error);
     }
-  }
 
-  return DocumentPicker.getDocumentAsync(options);
+    return await DocumentPicker.getDocumentAsync(options);
+  } finally {
+    selecionando = false;
+  }
 }
