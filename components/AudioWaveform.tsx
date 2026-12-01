@@ -14,6 +14,7 @@ type Props = {
   volume?: number;
   onInicioChange: (valor: number) => void;
   onFimChange: (valor: number) => void;
+  onPosicaoChange?: (valor: number) => void;
   onArrastando?: (valor: boolean) => void;
 };
 
@@ -35,6 +36,8 @@ export default function AudioWaveform(props: Props) {
   const [arrastando, setArrastando] = useState<
     "inicio" | "fim" | null
   >(null);
+
+  const [posicaoArrastada, setPosicaoArrastada] = useState<number | null>(null);
 
   const dados = useRef({ ...props, largura });
   dados.current = { ...props, largura };
@@ -122,6 +125,38 @@ export default function AudioWaveform(props: Props) {
     criarMarcador("fim"),
   ).current;
 
+  const origemToque = useRef(0);
+  const destinoToque = useRef(0);
+  const seletorPosicao = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => !!dados.current.onPosicaoChange && dados.current.duracao > 0,
+    onMoveShouldSetPanResponder: () => true,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: (evento) => {
+      const atual = dados.current;
+      const x = evento.nativeEvent.locationX;
+      origemToque.current = x;
+      const valor = Math.max(atual.inicio, Math.min(atual.fim, x / Math.max(1, atual.largura) * atual.duracao));
+      destinoToque.current = valor;
+      setPosicaoArrastada(valor);
+      atual.onArrastando?.(true);
+    },
+    onPanResponderMove: (_, gesto) => {
+      const atual = dados.current;
+      const valor = Math.max(atual.inicio, Math.min(atual.fim, (origemToque.current + gesto.dx) / Math.max(1, atual.largura) * atual.duracao));
+      destinoToque.current = valor;
+      setPosicaoArrastada(valor);
+    },
+    onPanResponderRelease: () => {
+      dados.current.onPosicaoChange?.(destinoToque.current);
+      setPosicaoArrastada(null);
+      dados.current.onArrastando?.(false);
+    },
+    onPanResponderTerminate: () => {
+      setPosicaoArrastada(null);
+      dados.current.onArrastando?.(false);
+    },
+  })).current;
+
   function percentual(valor: number) {
     if (duracao <= 0) return 0;
 
@@ -133,7 +168,7 @@ export default function AudioWaveform(props: Props) {
 
   const inicioPct = percentual(inicio);
   const fimPct = percentual(fim);
-  const posicaoPct = percentual(posicao);
+  const posicaoPct = percentual(posicaoArrastada ?? posicao);
 
   const inicioX = (inicioPct / 100) * largura;
   const fimX = (fimPct / 100) * largura;
@@ -251,6 +286,11 @@ export default function AudioWaveform(props: Props) {
                 styles.posicao,
                 { left: `${posicaoPct}%` },
               ]}
+            />
+
+            <View
+              {...seletorPosicao.panHandlers}
+              style={[StyleSheet.absoluteFill, { zIndex: 5 }]}
             />
 
             <View
