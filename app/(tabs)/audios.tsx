@@ -1,4 +1,6 @@
-import AlertaPersonalizado, { type DadosAlerta } from "../../components/AlertaPersonalizado";
+import AlertaPersonalizado, {
+  type DadosAlerta,
+} from "../../components/AlertaPersonalizado";
 import AudioWaveform from "../../components/AudioWaveform";
 import AudioEngine from "../../modules/audio-engine";
 import * as Sharing from "expo-sharing";
@@ -53,11 +55,14 @@ export default function AudiosScreen() {
   const limiteFade = Math.min(30, Math.max(0, Math.floor(fim - inicio)));
   const iniciando = useRef(false);
   const inicializado = useRef(false);
-  const posicaoLimitada = Math.max(inicio, Math.min(fim, status.currentTime || 0));
+  const posicaoLimitada = Math.max(
+    inicio,
+    Math.min(fim, status.currentTime || 0),
+  );
 
   useEffect(() => {
-    setFadeIn(v => Math.min(v, limiteFade));
-    setFadeOut(v => Math.min(v, limiteFade));
+    setFadeIn((v) => Math.min(v, limiteFade));
+    setFadeOut((v) => Math.min(v, limiteFade));
   }, [limiteFade]);
 
   useEffect(() => {
@@ -128,7 +133,8 @@ export default function AudiosScreen() {
   ]);
 
   async function ouvirTrecho() {
-    if (!status.isLoaded || fim <= inicio || iniciando.current || ocupado) return;
+    if (!status.isLoaded || fim <= inicio || iniciando.current || ocupado)
+      return;
 
     if (previa || status.playing) {
       player.pause();
@@ -168,7 +174,11 @@ export default function AudiosScreen() {
     if (!audio || ocupado || fim <= inicio) return;
 
     if (!AudioEngine) {
-      setAlerta({ titulo: "Exportação", mensagem: "Disponível no APK.", tipo: "info" });
+      setAlerta({
+        titulo: "Exportação",
+        mensagem: "Disponível no APK.",
+        tipo: "info",
+      });
       return;
     }
 
@@ -227,7 +237,11 @@ export default function AudiosScreen() {
                   });
                 }
               } catch (e) {
-                setAlerta({ titulo: "Erro ao compartilhar", mensagem: String(e), tipo: "erro" });
+                setAlerta({
+                  titulo: "Erro ao compartilhar",
+                  mensagem: String(e),
+                  tipo: "erro",
+                });
               }
             },
           },
@@ -281,8 +295,14 @@ export default function AudiosScreen() {
       setExportado(null);
       setNomeArquivo(arquivo.name.replace(/\.[^.]+$/, "") + " - Recorte");
       setAudio(arquivo);
-    } catch {
-      setAlerta({ titulo: "Atenção", mensagem: "Não foi possível selecionar o áudio.", tipo: "atencao" });
+    } catch (error) {
+      console.error("ERRO AO SELECIONAR ÁUDIO:", error);
+
+      setAlerta({
+        titulo: "Erro ao selecionar áudio",
+        mensagem: error instanceof Error ? error.message : String(error),
+        tipo: "atencao",
+      });
     }
   }
 
@@ -401,7 +421,9 @@ export default function AudiosScreen() {
                   }}
                   onSlidingComplete={async (valor) => {
                     try {
-                      await player.seekTo(Math.max(inicio, Math.min(fim, valor)));
+                      await player.seekTo(
+                        Math.max(inicio, Math.min(fim, valor)),
+                      );
                     } finally {
                       setArrastando(false);
                     }
@@ -413,9 +435,7 @@ export default function AudiosScreen() {
                     {formatarTempo(arrastando ? posicao : posicaoLimitada)}
                   </Text>
 
-                  <Text style={styles.tempo}>
-                    {formatarTempo(fim)}
-                  </Text>
+                  <Text style={styles.tempo}>{formatarTempo(fim)}</Text>
                 </View>
 
                 <View style={styles.controles}>

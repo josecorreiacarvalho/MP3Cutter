@@ -7,26 +7,30 @@ export async function selecionarArquivo(
   const tipo = options.type === "video/*" ? "video" : "audio";
 
   if (AudioEngine?.abrirArchive) {
-    const resultado = await AudioEngine.abrirArchive(
-      tipo,
-      options.multiple ?? false,
-    );
+    try {
+      const resultado = await AudioEngine.abrirArchive(
+        tipo,
+        options.multiple ?? false,
+      );
 
-    if (resultado.available) {
-      if (resultado.canceled || !resultado.assets.length) {
+      if (resultado.available) {
+        if (resultado.canceled || !resultado.assets.length) {
+          return {
+            canceled: true,
+            assets: null,
+          };
+        }
+
         return {
-          canceled: true,
-          assets: null,
+          canceled: false,
+          assets: resultado.assets.map((arquivo) => ({
+            ...arquivo,
+            lastModified: 0,
+          })),
         };
       }
-
-      return {
-        canceled: false,
-        assets: resultado.assets.map((arquivo) => ({
-          ...arquivo,
-          lastModified: 0,
-        })),
-      };
+    } catch (error) {
+      console.warn("Falha ao abrir Archive:", error);
     }
   }
 
