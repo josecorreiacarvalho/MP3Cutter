@@ -1,4 +1,3 @@
-
 import AlertaPersonalizado, {
   type DadosAlerta,
 } from "../components/AlertaPersonalizado";
@@ -7,7 +6,8 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import { useCallback, useState } from "react";
+import { useCallback, useState, useEffect } from "react";
+import Slider from "@react-native-community/slider";
 import {
   ImageBackground,
   Pressable,
@@ -28,8 +28,38 @@ export default function RecortesScreen() {
 
   const [alerta, setAlerta] = useState<DadosAlerta | null>(null);
 
-  const player = useAudioPlayer(null);
+  const player = useAudioPlayer(null, {
+    updateInterval: 100,
+  });
+
   const status = useAudioPlayerStatus(player);
+
+  const [arrastando, setArrastando] = useState(false);
+  const [posicaoManual, setPosicaoManual] = useState(0);
+
+  const duracao = status.duration || 0;
+
+  const posicao = arrastando
+    ? posicaoManual
+    : Math.min(status.currentTime || 0, duracao);
+
+  function formatarTempo(segundos: number) {
+    const total = Math.floor(Math.max(0, segundos || 0));
+
+    const minutos = Math.floor(total / 60);
+    const restante = total % 60;
+
+    return `${String(minutos).padStart(2, "0")}:${String(restante).padStart(2, "0")}`;
+  }
+
+  useEffect(() => {
+    if (status.didJustFinish) {
+      player.pause();
+      void player.seekTo(0);
+      setArrastando(false);
+      setPosicaoManual(0);
+    }
+  }, [status.didJustFinish, player]);
 
   function nomeArquivo(uri: string) {
     const caminho = decodeURIComponent(uri);
@@ -59,7 +89,7 @@ export default function RecortesScreen() {
       return () => {
         player.pause();
       };
-    }, [player])
+    }, [player]),
   );
 
   function reproduzir(uri: string) {
@@ -134,7 +164,6 @@ export default function RecortesScreen() {
 
               await FileSystem.deleteAsync(uri);
               await carregar();
-
             } catch (e) {
               setAlerta({
                 titulo: "Erro ao excluir",
@@ -156,30 +185,14 @@ export default function RecortesScreen() {
     >
       <SafeAreaView style={styles.container}>
         <View style={styles.cabecalho}>
-          <Pressable
-            style={styles.voltar}
-            onPress={() => router.back()}
-          >
-            <Ionicons
-              name="arrow-back"
-              size={25}
-              color="#38BDF8"
-            />
+          <Pressable style={styles.voltar} onPress={() => router.back()}>
+            <Ionicons name="arrow-back" size={25} color="#38BDF8" />
           </Pressable>
 
-          <Text style={styles.titulo}>
-            Meus recortes
-          </Text>
+          <Text style={styles.titulo}>Meus recortes</Text>
 
-          <Pressable
-            style={styles.voltar}
-            onPress={carregar}
-          >
-            <Ionicons
-              name="refresh-outline"
-              size={25}
-              color="#38BDF8"
-            />
+          <Pressable style={styles.voltar} onPress={carregar}>
+            <Ionicons name="refresh-outline" size={25} color="#38BDF8" />
           </Pressable>
         </View>
 
@@ -193,9 +206,7 @@ export default function RecortesScreen() {
 
           {carregando ? (
             <View style={styles.vazio}>
-              <Text style={styles.descricao}>
-                Carregando recortes...
-              </Text>
+              <Text style={styles.descricao}>Carregando recortes...</Text>
             </View>
           ) : arquivos.length === 0 ? (
             <View style={styles.vazio}>
@@ -205,9 +216,7 @@ export default function RecortesScreen() {
                 color="#38BDF8"
               />
 
-              <Text style={styles.nome}>
-                Nenhum recorte salvo
-              </Text>
+              <Text style={styles.nome}>Nenhum recorte salvo</Text>
 
               <Text style={styles.descricao}>
                 Seus áudios recortados aparecerão aqui.
@@ -216,8 +225,7 @@ export default function RecortesScreen() {
           ) : (
             arquivos.map((uri) => {
               const nome = nomeArquivo(uri);
-              const tocando =
-                selecionado === uri && status.playing;
+              const tocando = selecionado === uri && status.playing;
 
               return (
                 <View key={uri} style={styles.card}>
@@ -233,18 +241,52 @@ export default function RecortesScreen() {
                   </Pressable>
 
                   <View style={styles.informacoes}>
-                    <Text
-                      style={styles.nome}
-                      numberOfLines={2}
-                    >
+                    <Text style={styles.nome} numberOfLines={2}>
                       {nome}
                     </Text>
 
                     <Text style={styles.formato}>
-                      {nome.toLowerCase().endsWith(".mp3")
-                        ? "MP3"
-                        : "WAV"}
+                      {nome.toLowerCase().endsWith(".mp3") ? "MP3" : "WAV"}
                     </Text>
+
+                    {selecionado === uri && (
+                      <View style={styles.previa}>
+                        <Slider
+                          style={styles.barraProgresso}
+                          minimumValue={0}
+                          maximumValue={duracao || 1}
+                          value={posicao}
+                          minimumTrackTintColor="#38BDF8"
+                          maximumTrackTintColor="rgba(255, 255, 255, 0.25)"
+                          thumbTintColor="#38BDF8"
+                          disabled={!status.isLoaded || duracao <= 0}
+                          onSlidingStart={(valor) => {
+                            setPosicaoManual(valor);
+                            setArrastando(true);
+                          }}
+                          onValueChange={(valor) => {
+                            setPosicaoManual(valor);
+                          }}
+                          onSlidingComplete={async (valor) => {
+                            try {
+                              await player.seekTo(valor);
+                            } finally {
+                              setArrastando(false);
+                            }
+                          }}
+                        />
+
+                        <View style={styles.tempos}>
+                          <Text style={styles.tempo}>
+                            {formatarTempo(posicao)}
+                          </Text>
+
+                          <Text style={styles.tempo}>
+                            {formatarTempo(duracao)}
+                          </Text>
+                        </View>
+                      </View>
+                    )}
                   </View>
 
                   <View style={styles.acoes}>
@@ -259,10 +301,7 @@ export default function RecortesScreen() {
                       />
                     </Pressable>
 
-                    <Pressable
-                      style={styles.acao}
-                      onPress={() => excluir(uri)}
-                    >
+                    <Pressable style={styles.acao} onPress={() => excluir(uri)}>
                       <Ionicons
                         name="trash-outline"
                         size={21}
@@ -276,11 +315,7 @@ export default function RecortesScreen() {
           )}
         </ScrollView>
 
-        <AlertaPersonalizado
-          alerta={alerta}
-          onFechar={() => setAlerta(null)}
-        />
-
+        <AlertaPersonalizado alerta={alerta} onFechar={() => setAlerta(null)} />
       </SafeAreaView>
     </ImageBackground>
   );
@@ -396,6 +431,28 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "rgba(56, 189, 248, 0.10)",
+  },
+
+  previa: {
+    marginTop: 4,
+    gap: 2,
+  },
+
+  barraProgresso: {
+    width: "100%",
+    height: 28,
+  },
+
+  tempos: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+
+  tempo: {
+    fontFamily: "Poppins_500Medium",
+    fontSize: 10,
+    color: "#E2E8F0",
   },
 
   vazio: {

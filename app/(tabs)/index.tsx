@@ -123,7 +123,6 @@ export default function HomeScreen() {
               <Text style={styles.descricao}>Acesse seus áudios salvos.</Text>
             </View>
 
-            <Ionicons name="chevron-forward" size={22} color="#94A3B8" />
           </Pressable>
 
           {/* Converter áudio */}
@@ -145,7 +144,6 @@ export default function HomeScreen() {
               <Text style={styles.descricao}>Transforme vídeos em MP3.</Text>
             </View>
 
-            <Ionicons name="chevron-forward" size={22} color="#94A3B8" />
           </Pressable>
 
           {/* Unir áudios */}
@@ -162,7 +160,6 @@ export default function HomeScreen() {
               </Text>
             </View>
 
-            <Ionicons name="chevron-forward" size={22} color="#94A3B8" />
           </Pressable>
         </ScrollView>
       </SafeAreaView>

@@ -14,10 +14,12 @@ object AudioWaveform {
     fun extrair(
         context: Context,
         uri: String,
-        quantidade: Int,
-        calcularOndas: Boolean = true,
+          quantidade: Int,
+         calcularOndas: Boolean = true,
+        inicioUs: Long = 0L,
+        fimUs: Long = Long.MAX_VALUE,
         consumir: ((Short, Long, Int, Int) -> Unit)? = null
-    ): List<Double> {
+            ): List<Double> {
 
         val total = quantidade.coerceIn(20, 2000)
         val amplitudes = DoubleArray(total)
@@ -51,6 +53,13 @@ object AudioWaveform {
             }
 
             extractor.selectTrack(faixa)
+
+            if (inicioUs > 0L) {
+                extractor.seekTo(
+                    inicioUs,
+                    MediaExtractor.SEEK_TO_PREVIOUS_SYNC
+                )
+}
 
             val formato = extractor.getTrackFormat(faixa)
 
@@ -208,16 +217,23 @@ object AudioWaveform {
 
                                 var pico = 0
 
-                                while (amostras.hasRemaining()) {
+                               val passo = canais * 8
 
-                                    val valor = abs(
-                                        amostras.get().toInt()
-                                    )
+                                    while (amostras.hasRemaining()) {
+                                        val posicao = amostras.position()
 
-                                    if (valor > pico) {
-                                        pico = valor
+                                        repeat(minOf(canais, amostras.remaining())) {
+                                            val valor = abs(amostras.get().toInt())
+
+                                            if (valor > pico) {
+                                                pico = valor
+                                            }
+                                        }
+
+                                        amostras.position(
+                                            minOf(posicao + passo, amostras.limit())
+                                        )
                                     }
-                                }
 
                                 val amplitude = pico / 32768.0
 
@@ -303,9 +319,10 @@ object AudioWaveform {
                         }
                     }
 
-                    saidaFinalizada =
+                   saidaFinalizada =
                         (info.flags and
-                            MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+                            MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0 ||
+                        info.presentationTimeUs >= fimUs
 
                     codec.releaseOutputBuffer(saida, false)
 

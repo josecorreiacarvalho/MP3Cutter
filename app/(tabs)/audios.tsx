@@ -35,7 +35,7 @@ export default function AudiosScreen() {
     null,
   );
 
-  const player = useAudioPlayer(null, { updateInterval: 50 });
+  const player = useAudioPlayer(null, { updateInterval: 100 });
   const status = useAudioPlayerStatus(player);
 
   const [alerta, setAlerta] = useState<DadosAlerta | null>(null);
@@ -112,9 +112,7 @@ export default function AudiosScreen() {
     const t = status.currentTime;
 
     if (t >= fim || status.didJustFinish) {
-      player.volume = 0;
       player.pause();
-      void player.seekTo(fim);
       setPrevia(false);
       return;
     }
@@ -443,12 +441,12 @@ export default function AudiosScreen() {
                 disabled={ocupado || !status.isLoaded || fim <= inicio}
               >
                 <Ionicons
-                  name={status.playing ? "pause" : "play"}
+                  name={previa ?"pause" : "play"}
                   size={22}
                   color="#FFFFFF"
                 />
                 <Text style={styles.textoBotao}>
-                  {status.playing ? "Parar prévia" : "Ouvir trecho"}
+                  {previa ? "Parar prévia" : "Ouvir trecho"}
                 </Text>
                 <Text style={styles.tempo}>
                   {tempoPreciso(posicaoLimitada)}

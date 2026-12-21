@@ -40,8 +40,10 @@ object AudioExport {
                             context,
                             uri,
                             20,
-                            calcularOndas = false
-                        ) { amostra, tempo, rate, ch ->
+                            calcularOndas = false,
+                            inicioUs = (inicio * 1000000).toLong(),
+                            fimUs = (fim * 1000000).toLong()
+                     ) { amostra, tempo, rate, ch ->
                     val t = tempo / 1000000.0
 
                     if (t >= inicio && t < fim) {

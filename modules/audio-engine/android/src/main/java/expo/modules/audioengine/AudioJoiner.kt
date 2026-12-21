@@ -54,9 +54,20 @@ object AudioJoiner {
                         require(taxa == rate && canais == ch) { "Formato alterado durante a decodificação." }
                         if (canal == 0) esquerda = amostra.toDouble() else direita = amostra.toDouble()
                         canal++
-                        if (canal == canais) {
+                       if (canal == canais) {
                             if (canais == 1) direita = esquerda
-                            if (quadros == 0L) { anteriorE = esquerda; anteriorD = direita }
+
+                            if (taxa == TAXA) {
+                                escrever(esquerda)
+                                escrever(direita)
+                                anteriorE = esquerda
+                                anteriorD = direita
+                                quadros++
+                                destino++
+                                canal = 0
+                                return@extrair
+                            }
+                               if (quadros == 0L) { anteriorE = esquerda; anteriorD = direita }
                             while (destino * taxa.toLong() <= quadros * TAXA.toLong()) {
                                 val fracao = if (quadros == 0L) 1.0 else
                                     (destino.toDouble() * taxa / TAXA - (quadros - 1)).coerceIn(0.0, 1.0)
