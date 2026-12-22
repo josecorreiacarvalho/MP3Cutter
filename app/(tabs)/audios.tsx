@@ -23,7 +23,10 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { useTema, type CoresTema } from "../../tema";
 import { obterPasta, salvarRecorte } from "../../armazenamento";
 import { selecionarArquivo } from "../../modules/audio-engine/seletor";
@@ -65,7 +68,8 @@ export default function AudiosScreen() {
   const [editandoNome, setEditandoNome] = useState(false);
   const [rascunhoNome, setRascunhoNome] = useState("");
   const [alturaTeclado, setAlturaTeclado] = useState(0);
-  const campoRenomear = useRef<TextInput>(null);
+  const campoRenomear =
+    useRef<import("react").ComponentRef<typeof TextInput>>(null);
   const [alturaModal, setAlturaModal] = useState(0);
   const alturaModalSemTeclado = useRef(0);
   const espacoTeclado = Math.max(
@@ -113,7 +117,12 @@ export default function AudiosScreen() {
       ) => { remove: () => void };
     };
     const inscricao = emissor.addListener?.("onWaveformProgress", (dados) => {
-      if (ativo && !concluido && dados.uri === audio.uri && Array.isArray(dados.ondas)) {
+      if (
+        ativo &&
+        !concluido &&
+        dados.uri === audio.uri &&
+        Array.isArray(dados.ondas)
+      ) {
         setOndas(dados.ondas);
       }
     });
@@ -326,9 +335,9 @@ export default function AudiosScreen() {
 
   function tempoPreciso(segundos: number) {
     const decimos = Math.round(Math.max(0, segundos) * 10);
-    return `${String(Math.floor(decimos / 600)).padStart(2, "0")}:${
-      String(Math.floor(decimos / 10) % 60).padStart(2, "0")
-    }.${decimos % 10}`;
+    return `${String(Math.floor(decimos / 600)).padStart(2, "0")}:${String(
+      Math.floor(decimos / 10) % 60,
+    ).padStart(2, "0")}.${decimos % 10}`;
   }
 
   const carregarAudio = useCallback(
@@ -427,11 +436,7 @@ export default function AudiosScreen() {
               (pressed || ocupado) && { opacity: 0.6 },
             ]}
           >
-            <Ionicons
-              name="arrow-back"
-              size={23}
-              color={cores.destaque}
-            />
+            <Ionicons name="arrow-back" size={23} color={cores.destaque} />
           </Pressable>
           <View style={styles.areaTitulo}>
             <Text style={styles.titulo}>Áudios</Text>
@@ -532,7 +537,7 @@ export default function AudiosScreen() {
                 disabled={ocupado || !status.isLoaded || fim <= inicio}
               >
                 <Ionicons
-                  name={previa ?"pause" : "play"}
+                  name={previa ? "pause" : "play"}
                   size={22}
                   color={cores.sobreBotao}
                 />
@@ -635,7 +640,9 @@ export default function AudiosScreen() {
                         styles.textoOpcao,
                         formato === item && { color: cores.sobreBotao },
                       ]}
-                    >{item.toUpperCase()}</Text>
+                    >
+                      {item.toUpperCase()}
+                    </Text>
                   </Pressable>
                 ))}
               </View>
@@ -658,7 +665,9 @@ export default function AudiosScreen() {
                             styles.textoOpcao,
                             qualidade === item && { color: cores.sobreBotao },
                           ]}
-                        >{item}</Text>
+                        >
+                          {item}
+                        </Text>
                       </Pressable>
                     ))}
                   </View>
@@ -766,315 +775,316 @@ export default function AudiosScreen() {
   );
 }
 
-const criarEstilos = (cores: CoresTema) => StyleSheet.create({
-  textoOpcao: {
-    fontFamily: "Poppins_600SemiBold",
-    fontSize: 14,
-    color: cores.texto,
-  },
+const criarEstilos = (cores: CoresTema) =>
+  StyleSheet.create({
+    textoOpcao: {
+      fontFamily: "Poppins_600SemiBold",
+      fontSize: 14,
+      color: cores.texto,
+    },
 
-  linhaEfeito: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: 34,
-  },
+    linhaEfeito: {
+      flexDirection: "row",
+      alignItems: "center",
+      minHeight: 34,
+    },
 
-  rotuloEfeito: {
-    width: 105,
-    fontFamily: "Poppins_500Medium",
-    fontSize: 11,
-    color: cores.textoSecundario,
-  },
+    rotuloEfeito: {
+      width: 105,
+      fontFamily: "Poppins_500Medium",
+      fontSize: 11,
+      color: cores.textoSecundario,
+    },
 
-  sliderEfeito: {
-    flex: 1,
-    height: 34,
-  },
+    sliderEfeito: {
+      flex: 1,
+      height: 34,
+    },
 
-  ferramentas: {
-    flexDirection: "row",
-    gap: 8,
-  },
+    ferramentas: {
+      flexDirection: "row",
+      gap: 8,
+    },
 
-  ferramenta: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 5,
-    paddingHorizontal: 12,
-    minHeight: 34,
-    borderRadius: 12,
-    backgroundColor: cores.campo,
-  },
+    ferramenta: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 5,
+      paddingHorizontal: 12,
+      minHeight: 34,
+      borderRadius: 12,
+      backgroundColor: cores.campo,
+    },
 
-  intervalo: {
-    alignSelf: "flex-start",
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 12,
-    backgroundColor: cores.campo,
-  },
+    intervalo: {
+      alignSelf: "flex-start",
+      paddingHorizontal: 14,
+      paddingVertical: 9,
+      borderRadius: 12,
+      backgroundColor: cores.campo,
+    },
 
-  playRecorte: {
-    minHeight: 40,
-    borderRadius: 12,
-    backgroundColor: cores.botao,
-    flexDirection: "row",
-    gap: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    playRecorte: {
+      minHeight: 40,
+      borderRadius: 12,
+      backgroundColor: cores.botao,
+      flexDirection: "row",
+      gap: 8,
+      alignItems: "center",
+      justifyContent: "center",
+    },
 
-  campoNome: {
-    backgroundColor: cores.campo,
-    borderWidth: 1,
-    borderColor: cores.borda,
-    borderRadius: 12,
-    padding: 8,
-    color: cores.texto,
-    fontFamily: "Poppins_400Regular",
-    fontSize: 13,
-  },
+    campoNome: {
+      backgroundColor: cores.campo,
+      borderWidth: 1,
+      borderColor: cores.borda,
+      borderRadius: 12,
+      padding: 8,
+      color: cores.texto,
+      fontFamily: "Poppins_400Regular",
+      fontSize: 13,
+    },
 
-  campoNomeBotao: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    minHeight: 40,
-  },
+    campoNomeBotao: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      minHeight: 40,
+    },
 
-  nomeEditavel: {
-    flex: 1,
-    color: cores.texto,
-    fontFamily: "Poppins_400Regular",
-    fontSize: 13,
-  },
+    nomeEditavel: {
+      flex: 1,
+      color: cores.texto,
+      fontFamily: "Poppins_400Regular",
+      fontSize: 13,
+    },
 
-  nomeFundo: {
-    flex: 1,
-    backgroundColor: cores.overlay,
-  },
+    nomeFundo: {
+      flex: 1,
+      backgroundColor: cores.overlay,
+    },
 
-  nomeCentro: {
-    flex: 1,
-    justifyContent: "center",
-    paddingHorizontal: 24,
-  },
+    nomeCentro: {
+      flex: 1,
+      justifyContent: "center",
+      paddingHorizontal: 24,
+    },
 
-  nomeRolagem: {
-    flexGrow: 0,
-  },
+    nomeRolagem: {
+      flexGrow: 0,
+    },
 
-  nomeConteudo: {
-    paddingVertical: 16,
-    alignItems: "center",
-  },
+    nomeConteudo: {
+      paddingVertical: 16,
+      alignItems: "center",
+    },
 
-  nomeModal: {
-    width: "100%",
-    maxWidth: 420,
-    gap: 16,
-    padding: 18,
-    borderRadius: 20,
-    backgroundColor: cores.superficie,
-    borderWidth: 1,
-    borderColor: cores.borda,
-  },
+    nomeModal: {
+      width: "100%",
+      maxWidth: 420,
+      gap: 16,
+      padding: 18,
+      borderRadius: 20,
+      backgroundColor: cores.superficie,
+      borderWidth: 1,
+      borderColor: cores.borda,
+    },
 
-  opcoes: {
-    flexDirection: "row",
-    gap: 8,
-  },
+    opcoes: {
+      flexDirection: "row",
+      gap: 8,
+    },
 
-  opcao: {
-    flex: 1,
-    backgroundColor: cores.campo,
-    borderWidth: 1,
-    borderColor: cores.borda,
-    borderRadius: 12,
-    paddingVertical: 8,
-    alignItems: "center",
-  },
+    opcao: {
+      flex: 1,
+      backgroundColor: cores.campo,
+      borderWidth: 1,
+      borderColor: cores.borda,
+      borderRadius: 12,
+      paddingVertical: 8,
+      alignItems: "center",
+    },
 
-  opcaoAtiva: {
-    backgroundColor: cores.botao,
-    borderColor: cores.destaque,
-  },
+    opcaoAtiva: {
+      backgroundColor: cores.botao,
+      borderColor: cores.destaque,
+    },
 
-  background: {
-    flex: 1,
-    backgroundColor: cores.fundo,
-  },
+    background: {
+      flex: 1,
+      backgroundColor: cores.fundo,
+    },
 
-  container: {
-    flex: 1,
-    paddingHorizontal: 12,
-    backgroundColor: "transparent",
-  },
+    container: {
+      flex: 1,
+      paddingHorizontal: 12,
+      backgroundColor: "transparent",
+    },
 
-  tituloContainer: {
-    alignItems: "center",
-    paddingTop: 23,
-    paddingBottom: 7,
-  },
+    tituloContainer: {
+      alignItems: "center",
+      paddingTop: 23,
+      paddingBottom: 7,
+    },
 
-  botaoVoltar: {
-    position: "absolute",
-    top: 28,
-    left: 0,
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: cores.iconeFundo,
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 1,
-  },
+    botaoVoltar: {
+      position: "absolute",
+      top: 28,
+      left: 0,
+      width: 42,
+      height: 42,
+      borderRadius: 14,
+      backgroundColor: cores.iconeFundo,
+      alignItems: "center",
+      justifyContent: "center",
+      zIndex: 1,
+    },
 
-  areaTitulo: {
-    width: "70%",
-    height: 52,
-    justifyContent: "center",
-    alignItems: "center",
-  },
+    areaTitulo: {
+      width: "70%",
+      height: 52,
+      justifyContent: "center",
+      alignItems: "center",
+    },
 
-  titulo: {
-    fontFamily: "Poppins_700Bold",
-    fontSize: 24,
-    color: cores.texto,
-    textAlign: "center",
-  },
+    titulo: {
+      fontFamily: "Poppins_700Bold",
+      fontSize: 24,
+      color: cores.texto,
+      textAlign: "center",
+    },
 
-  rolagem: {
-    flex: 1,
-  },
+    rolagem: {
+      flex: 1,
+    },
 
-  conteudo: {
-    gap: 8,
-    paddingBottom: 0,
-  },
+    conteudo: {
+      gap: 8,
+      paddingBottom: 0,
+    },
 
-  card: {
-    backgroundColor: cores.card,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: cores.borda,
-    padding: 20,
-    alignItems: "center",
-    gap: 10,
-  },
+    card: {
+      backgroundColor: cores.card,
+      borderRadius: 22,
+      borderWidth: 1,
+      borderColor: cores.borda,
+      padding: 20,
+      alignItems: "center",
+      gap: 10,
+    },
 
-  texto: {
-    fontFamily: "Poppins_600SemiBold",
-    fontSize: 18,
-    color: cores.texto,
-  },
+    texto: {
+      fontFamily: "Poppins_600SemiBold",
+      fontSize: 18,
+      color: cores.texto,
+    },
 
-  descricao: {
-    fontFamily: "Poppins_400Regular",
-    fontSize: 13,
-    color: cores.textoSecundario,
-    textAlign: "center",
-  },
+    descricao: {
+      fontFamily: "Poppins_400Regular",
+      fontSize: 13,
+      color: cores.textoSecundario,
+      textAlign: "center",
+    },
 
-  botao: {
-    backgroundColor: cores.botao,
-    borderRadius: 13,
-    paddingVertical: 8,
-    paddingHorizontal: 20,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    alignSelf: "stretch",
-    gap: 10,
-    marginTop: 2,
-  },
+    botao: {
+      backgroundColor: cores.botao,
+      borderRadius: 13,
+      paddingVertical: 8,
+      paddingHorizontal: 20,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      alignSelf: "stretch",
+      gap: 10,
+      marginTop: 2,
+    },
 
-  textoBotao: {
-    fontFamily: "Poppins_600SemiBold",
-    fontSize: 14,
-    color: cores.sobreBotao,
-  },
+    textoBotao: {
+      fontFamily: "Poppins_600SemiBold",
+      fontSize: 14,
+      color: cores.sobreBotao,
+    },
 
-  cardAudio: {
-    backgroundColor: cores.card,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: cores.borda,
-    padding: 8,
-    gap: 4,
-  },
+    cardAudio: {
+      backgroundColor: cores.card,
+      borderRadius: 22,
+      borderWidth: 1,
+      borderColor: cores.borda,
+      padding: 8,
+      gap: 4,
+    },
 
-  cabecalhoAudio: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
+    cabecalhoAudio: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
 
-  dadosAudio: {
-    flex: 1,
-    alignItems: "flex-start",
-    gap: 4,
-  },
+    dadosAudio: {
+      flex: 1,
+      alignItems: "flex-start",
+      gap: 4,
+    },
 
-  nomeAudio: {
-    fontFamily: "Poppins_600SemiBold",
-    fontSize: 14,
-    color: cores.texto,
-  },
+    nomeAudio: {
+      fontFamily: "Poppins_600SemiBold",
+      fontSize: 14,
+      color: cores.texto,
+    },
 
-  player: {
-    gap: 0,
-  },
+    player: {
+      gap: 0,
+    },
 
-  slider: {
-    width: "100%",
-    height: 28,
-  },
+    slider: {
+      width: "100%",
+      height: 28,
+    },
 
-  tempos: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingHorizontal: 5,
-  },
+    tempos: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      paddingHorizontal: 5,
+    },
 
-  tempo: {
-    fontFamily: "Poppins_500Medium",
-    fontSize: 12,
-    color: cores.textoSecundario,
-  },
+    tempo: {
+      fontFamily: "Poppins_500Medium",
+      fontSize: 12,
+      color: cores.textoSecundario,
+    },
 
-  controles: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 30,
-    marginTop: 4,
-    marginBottom: 0,
-  },
+    controles: {
+      flexDirection: "row",
+      justifyContent: "center",
+      alignItems: "center",
+      gap: 30,
+      marginTop: 4,
+      marginBottom: 0,
+    },
 
-  botaoControle: {
-    width: 50,
-    height: 42,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 2,
-  },
+    botaoControle: {
+      width: 50,
+      height: 42,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 2,
+    },
 
-  botaoPlay: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: cores.botao,
-    borderWidth: 1,
-    borderColor: cores.destaque,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+    botaoPlay: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: cores.botao,
+      borderWidth: 1,
+      borderColor: cores.destaque,
+      alignItems: "center",
+      justifyContent: "center",
+    },
 
-  segundos: {
-    fontFamily: "Poppins_500Medium",
-    fontSize: 10,
-    color: cores.textoSecundario,
-  },
-});
+    segundos: {
+      fontFamily: "Poppins_500Medium",
+      fontSize: 10,
+      color: cores.textoSecundario,
+    },
+  });
