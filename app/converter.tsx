@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
 import * as Sharing from "expo-sharing";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   ImageBackground,
@@ -16,12 +16,15 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useTema, type CoresTema } from "../tema";
 import AudioEngine from "../modules/audio-engine";
 import { obterPasta, salvarRecorte } from "../armazenamento";
 import { selecionarArquivo } from "../modules/audio-engine/seletor";
 
 export default function ConverterScreen() {
   const router = useRouter();
+  const { cores, imagemFundo } = useTema();
+  const styles = useMemo(() => criarEstilos(cores), [cores]);
   const [alerta, setAlerta] = useState<DadosAlerta | null>(null);
 
   const [video, setVideo] =
@@ -194,7 +197,7 @@ export default function ConverterScreen() {
 
   return (
     <ImageBackground
-      source={require("../assets/images/mp3-fundo.png")}
+      source={imagemFundo}
       style={styles.fundo}
       resizeMode="cover"
     >
@@ -208,7 +211,7 @@ export default function ConverterScreen() {
             <Ionicons
               name="arrow-back"
               size={25}
-              color="#38BDF8"
+              color={cores.destaque}
             />
           </Pressable>
 
@@ -238,7 +241,7 @@ export default function ConverterScreen() {
               <Ionicons
                 name="folder-open-outline"
                 size={22}
-                color="#FFFFFF"
+                color={cores.sobreBotao}
               />
 
               <Text style={styles.botaoTexto}>
@@ -282,7 +285,12 @@ export default function ConverterScreen() {
                     setQualidade(q);
                   }}
                 >
-                  <Text style={styles.texto}>
+                  <Text
+                    style={[
+                      styles.texto,
+                      qualidade === q && { color: cores.sobreBotao },
+                    ]}
+                  >
                     {q}
                   </Text>
                 </Pressable>
@@ -302,7 +310,8 @@ export default function ConverterScreen() {
               value={nome}
               onChangeText={setNome}
               placeholder="Nome do MP3"
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={cores.textoSecundario}
+              selectionColor={cores.destaque}
               style={styles.input}
             />
 
@@ -316,12 +325,12 @@ export default function ConverterScreen() {
               onPress={processar}
             >
               {ocupado ? (
-                <ActivityIndicator color="#FFFFFF" />
+                <ActivityIndicator color={cores.sobreBotao} />
               ) : (
                 <Ionicons
                   name="swap-horizontal-outline"
                   size={22}
-                  color="#FFFFFF"
+                  color={cores.sobreBotao}
                 />
               )}
 
@@ -348,7 +357,7 @@ export default function ConverterScreen() {
                 <Ionicons
                   name={status.playing ? "pause" : "play"}
                   size={22}
-                  color="#FFFFFF"
+                  color={cores.sobreBotao}
                 />
 
                 <Text style={styles.botaoTexto}>
@@ -366,7 +375,7 @@ export default function ConverterScreen() {
                 <Ionicons
                   name="save-outline"
                   size={22}
-                  color="#FFFFFF"
+                  color={cores.sobreBotao}
                 />
 
                 <Text style={styles.botaoTexto}>
@@ -382,7 +391,7 @@ export default function ConverterScreen() {
                 <Ionicons
                   name="share-social-outline"
                   size={22}
-                  color="#FFFFFF"
+                  color={cores.sobreBotao}
                 />
 
                 <Text style={styles.botaoTexto}>
@@ -401,10 +410,10 @@ export default function ConverterScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const criarEstilos = (cores: CoresTema) => StyleSheet.create({
   fundo: {
     flex: 1,
-    backgroundColor: "#07111F",
+    backgroundColor: cores.fundo,
   },
 
   container: {
@@ -416,8 +425,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingTop: 35,
-    paddingBottom: 35,
+    paddingTop: 23,
+    paddingBottom: 23,
   },
 
   voltar: {
@@ -426,9 +435,9 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(15, 23, 42, 0.65)",
+    backgroundColor: cores.iconeFundo,
     borderWidth: 1,
-    borderColor: "rgba(56, 189, 248, 0.35)",
+    borderColor: cores.borda,
   },
 
   espacoCabecalho: {
@@ -440,13 +449,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontFamily: "Poppins_700Bold",
     fontSize: 23,
-    color: "#0C304A",
-    textShadowColor: "rgba(255, 255, 255, 0.35)",
-    textShadowOffset: {
-      width: 0,
-      height: 1,
-    },
-    textShadowRadius: 3,
+    color: cores.texto,
   },
 
   conteudo: {
@@ -455,10 +458,10 @@ const styles = StyleSheet.create({
   },
 
   card: {
-    backgroundColor: "rgba(15, 23, 42, 0.65)",
+    backgroundColor: cores.card,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: "rgba(56, 189, 248, 0.35)",
+    borderColor: cores.borda,
     padding: 15,
     gap: 12,
   },
@@ -466,13 +469,13 @@ const styles = StyleSheet.create({
   sub: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 16,
-    color: "#E2E8F0",
+    color: cores.texto,
   },
 
   texto: {
     fontFamily: "Poppins_400Regular",
     fontSize: 13,
-    color: "#CBD5E1",
+    color: cores.textoSecundario,
   },
 
   linha: {
@@ -485,7 +488,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#0369A1",
+    backgroundColor: cores.botao,
     borderRadius: 13,
     paddingVertical: 12,
     gap: 8,
@@ -494,29 +497,31 @@ const styles = StyleSheet.create({
   botaoTexto: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 14,
-    color: "#FFFFFF",
+    color: cores.sobreBotao,
   },
 
   opcao: {
+    backgroundColor: cores.campo,
     flex: 1,
     alignItems: "center",
     paddingVertical: 10,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: cores.borda,
   },
 
   ativa: {
-    backgroundColor: "#0369A1",
-    borderColor: "#38BDF8",
+    backgroundColor: cores.botao,
+    borderColor: cores.destaque,
   },
 
   input: {
+    backgroundColor: cores.campo,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: cores.borda,
     borderRadius: 12,
     padding: 12,
-    color: "#E2E8F0",
+    color: cores.texto,
     fontFamily: "Poppins_400Regular",
   },
 

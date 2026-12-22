@@ -6,7 +6,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import { useCallback, useState, useEffect } from "react";
+import { useCallback, useState, useEffect, useMemo } from "react";
 import Slider from "@react-native-community/slider";
 import {
   ImageBackground,
@@ -17,10 +17,13 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useTema, type CoresTema } from "../tema";
 import { listarRecortes } from "../armazenamento";
 
 export default function RecortesScreen() {
   const router = useRouter();
+  const { cores, imagemFundo } = useTema();
+  const styles = useMemo(() => criarEstilos(cores), [cores]);
 
   const [arquivos, setArquivos] = useState<string[]>([]);
   const [selecionado, setSelecionado] = useState<string | null>(null);
@@ -179,20 +182,28 @@ export default function RecortesScreen() {
 
   return (
     <ImageBackground
-      source={require("../assets/images/mp3-fundo.png")}
+      source={imagemFundo}
       style={styles.background}
       resizeMode="cover"
     >
       <SafeAreaView style={styles.container}>
         <View style={styles.cabecalho}>
           <Pressable style={styles.voltar} onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={25} color="#38BDF8" />
+            <Ionicons
+              name="arrow-back"
+              size={25}
+              color={cores.destaque}
+            />
           </Pressable>
 
           <Text style={styles.titulo}>Meus recortes</Text>
 
           <Pressable style={styles.voltar} onPress={carregar}>
-            <Ionicons name="refresh-outline" size={25} color="#38BDF8" />
+            <Ionicons
+              name="refresh-outline"
+              size={25}
+              color={cores.destaque}
+            />
           </Pressable>
         </View>
 
@@ -213,7 +224,7 @@ export default function RecortesScreen() {
               <Ionicons
                 name="musical-notes-outline"
                 size={45}
-                color="#38BDF8"
+                color={cores.destaque}
               />
 
               <Text style={styles.nome}>Nenhum recorte salvo</Text>
@@ -236,7 +247,7 @@ export default function RecortesScreen() {
                     <Ionicons
                       name={tocando ? "pause" : "play"}
                       size={25}
-                      color="#38BDF8"
+                      color={cores.destaque}
                     />
                   </Pressable>
 
@@ -256,9 +267,9 @@ export default function RecortesScreen() {
                           minimumValue={0}
                           maximumValue={duracao || 1}
                           value={posicao}
-                          minimumTrackTintColor="#38BDF8"
-                          maximumTrackTintColor="rgba(255, 255, 255, 0.25)"
-                          thumbTintColor="#38BDF8"
+                          minimumTrackTintColor={cores.destaque}
+                          maximumTrackTintColor={cores.borda}
+                          thumbTintColor={cores.destaque}
                           disabled={!status.isLoaded || duracao <= 0}
                           onSlidingStart={(valor) => {
                             setPosicaoManual(valor);
@@ -297,7 +308,7 @@ export default function RecortesScreen() {
                       <Ionicons
                         name="share-social-outline"
                         size={21}
-                        color="#38BDF8"
+                        color={cores.destaque}
                       />
                     </Pressable>
 
@@ -305,7 +316,7 @@ export default function RecortesScreen() {
                       <Ionicons
                         name="trash-outline"
                         size={21}
-                        color="#F87171"
+                        color={cores.erro}
                       />
                     </Pressable>
                   </View>
@@ -321,10 +332,10 @@ export default function RecortesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const criarEstilos = (cores: CoresTema) => StyleSheet.create({
   background: {
     flex: 1,
-    backgroundColor: "#07111F",
+    backgroundColor: cores.fundo,
   },
 
   container: {
@@ -337,20 +348,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingTop: 35,
-    paddingBottom: 35,
+    paddingTop: 23,
+    paddingBottom: 23,
   },
 
   titulo: {
     fontFamily: "Poppins_700Bold",
     fontSize: 23,
-    color: "#0C304A",
-    textShadowColor: "rgba(255, 255, 255, 0.35)",
-    textShadowOffset: {
-      width: 0,
-      height: 1,
-    },
-    textShadowRadius: 3,
+    color: cores.texto,
   },
 
   voltar: {
@@ -359,9 +364,9 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(15, 23, 42, 0.65)",
+    backgroundColor: cores.iconeFundo,
     borderWidth: 1,
-    borderColor: "rgba(56, 189, 248, 0.35)",
+    borderColor: cores.borda,
   },
 
   conteudo: {
@@ -372,17 +377,17 @@ const styles = StyleSheet.create({
   contador: {
     fontFamily: "Poppins_500Medium",
     fontSize: 13,
-    color: "#E2E8F0",
+    color: cores.texto,
     marginBottom: 5,
   },
 
   card: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(15, 23, 42, 0.65)",
+    backgroundColor: cores.card,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: "rgba(56, 189, 248, 0.35)",
+    borderColor: cores.borda,
     padding: 11,
     gap: 10,
   },
@@ -393,7 +398,7 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(56, 189, 248, 0.12)",
+    backgroundColor: cores.iconeFundo,
   },
 
   informacoes: {
@@ -404,20 +409,20 @@ const styles = StyleSheet.create({
   nome: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 14,
-    color: "#FFFFFF",
+    color: cores.texto,
   },
 
   descricao: {
     fontFamily: "Poppins_400Regular",
     fontSize: 13,
-    color: "#94A3B8",
+    color: cores.textoSecundario,
     textAlign: "center",
   },
 
   formato: {
     fontFamily: "Poppins_500Medium",
     fontSize: 12,
-    color: "#38BDF8",
+    color: cores.destaque,
   },
 
   acoes: {
@@ -430,7 +435,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(56, 189, 248, 0.10)",
+    backgroundColor: cores.iconeFundo,
   },
 
   previa: {
@@ -452,15 +457,15 @@ const styles = StyleSheet.create({
   tempo: {
     fontFamily: "Poppins_500Medium",
     fontSize: 10,
-    color: "#E2E8F0",
+    color: cores.texto,
   },
 
   vazio: {
     alignItems: "center",
-    backgroundColor: "rgba(15, 23, 42, 0.65)",
+    backgroundColor: cores.card,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: "rgba(56, 189, 248, 0.35)",
+    borderColor: cores.borda,
     padding: 25,
     gap: 10,
   },

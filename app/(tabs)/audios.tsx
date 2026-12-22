@@ -8,11 +8,14 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import Slider from "@react-native-community/slider";
 import * as DocumentPicker from "expo-document-picker";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
-  Image,
   ImageBackground,
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,12 +23,16 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTema, type CoresTema } from "../../tema";
 import { obterPasta, salvarRecorte } from "../../armazenamento";
 import { selecionarArquivo } from "../../modules/audio-engine/seletor";
 
 export default function AudiosScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { cores, imagemFundo } = useTema();
+  const styles = useMemo(() => criarEstilos(cores), [cores]);
   const { arquivo: arquivoRecebido, selecao } = useLocalSearchParams<{
     arquivo?: string;
     selecao?: string;
@@ -55,6 +62,16 @@ export default function AudiosScreen() {
   const [formato, setFormato] = useState<"mp3" | "wav">("mp3");
   const [qualidade, setQualidade] = useState(128);
   const [nomeArquivo, setNomeArquivo] = useState("");
+  const [editandoNome, setEditandoNome] = useState(false);
+  const [rascunhoNome, setRascunhoNome] = useState("");
+  const [alturaTeclado, setAlturaTeclado] = useState(0);
+  const campoRenomear = useRef<TextInput>(null);
+  const [alturaModal, setAlturaModal] = useState(0);
+  const alturaModalSemTeclado = useRef(0);
+  const espacoTeclado = Math.max(
+    0,
+    alturaTeclado - Math.max(0, alturaModalSemTeclado.current - alturaModal),
+  );
   const duracao = status.duration || 0;
   const limiteFade = Math.min(30, Math.max(0, Math.floor(fim - inicio)));
   const iniciando = useRef(false);
@@ -78,29 +95,80 @@ export default function AudiosScreen() {
 
   useEffect(() => {
     let ativo = true;
+    let concluido = false;
     setOndas([]);
 
-    if (audio && AudioEngine) {
-      setMensagem("Analisando audio...");
-
-      AudioEngine.extrairOndas(audio.uri, 100)
-        .then((v) => {
-          if (ativo) {
-            setOndas(v);
-            setMensagem("");
-          }
-        })
-        .catch(() => {
-          if (ativo) setMensagem("Erro ao extrair ondas.");
-        });
-    } else {
-      setMensagem(audio ? "Ondas reais disponiveis no APK." : "");
+    if (!audio || !AudioEngine) {
+      setMensagem(audio ? "Ondas reais disponíveis no APK." : "");
+      return;
     }
+
+    setMensagem("Analisando áudio...");
+
+    // A assinatura opcional mantém a tela compatível com builds anteriores.
+    const emissor = AudioEngine as typeof AudioEngine & {
+      addListener?: (
+        evento: "onWaveformProgress",
+        callback: (dados: { uri: string; ondas: number[] }) => void,
+      ) => { remove: () => void };
+    };
+    const inscricao = emissor.addListener?.("onWaveformProgress", (dados) => {
+      if (ativo && !concluido && dados.uri === audio.uri && Array.isArray(dados.ondas)) {
+        setOndas(dados.ondas);
+      }
+    });
+
+    AudioEngine.extrairOndas(audio.uri, 100)
+      .then((v) => {
+        if (ativo) {
+          concluido = true;
+          setOndas(v);
+          setMensagem("");
+        }
+      })
+      .catch(() => {
+        if (ativo) {
+          concluido = true;
+          setMensagem("Erro ao extrair ondas.");
+        }
+      });
 
     return () => {
       ativo = false;
+      inscricao?.remove();
     };
   }, [audio]);
+
+  useEffect(() => {
+    if (!editandoNome) {
+      setAlturaTeclado(0);
+      return;
+    }
+
+    const mostrar = Keyboard.addListener("keyboardDidShow", (evento) => {
+      setAlturaTeclado(evento.endCoordinates.height);
+    });
+    const ocultar = Keyboard.addListener("keyboardDidHide", () => {
+      setAlturaTeclado(0);
+    });
+
+    return () => {
+      mostrar.remove();
+      ocultar.remove();
+    };
+  }, [editandoNome]);
+
+  function fecharNome() {
+    Keyboard.dismiss();
+    setEditandoNome(false);
+  }
+
+  function confirmarNome() {
+    const nome = rascunhoNome.trim();
+    if (!nome) return;
+    setNomeArquivo(nome);
+    fecharNome();
+  }
 
   useEffect(() => {
     if (iniciando.current) return;
@@ -258,7 +326,9 @@ export default function AudiosScreen() {
 
   function tempoPreciso(segundos: number) {
     const decimos = Math.round(Math.max(0, segundos) * 10);
-    return `${String(Math.floor(decimos / 600)).padStart(2, "0")}:${String(Math.floor(decimos / 10) % 60).padStart(2, "0")}.${decimos % 10}`;
+    return `${String(Math.floor(decimos / 600)).padStart(2, "0")}:${
+      String(Math.floor(decimos / 10) % 60).padStart(2, "0")
+    }.${decimos % 10}`;
   }
 
   const carregarAudio = useCallback(
@@ -337,31 +407,52 @@ export default function AudiosScreen() {
 
   return (
     <ImageBackground
-      source={require("../../assets/images/mp3-fundo.png")}
+      source={imagemFundo}
       style={styles.background}
       resizeMode="cover"
     >
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
         <View style={styles.tituloContainer}>
-          <Image
-            source={require("../../assets/images/titulo-audios.png")}
-            style={styles.titulo}
-            resizeMode="contain"
-          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Voltar para Início"
+            disabled={ocupado}
+            onPress={() => {
+              player.pause();
+              setPrevia(false);
+              router.navigate("/");
+            }}
+            style={({ pressed }) => [
+              styles.botaoVoltar,
+              (pressed || ocupado) && { opacity: 0.6 },
+            ]}
+          >
+            <Ionicons
+              name="arrow-back"
+              size={23}
+              color={cores.destaque}
+            />
+          </Pressable>
+          <View style={styles.areaTitulo}>
+            <Text style={styles.titulo}>Áudios</Text>
+          </View>
         </View>
 
         <ScrollView
           style={styles.rolagem}
           scrollEnabled={!marcador}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.conteudo}
+          contentContainerStyle={[
+            styles.conteudo,
+            { paddingBottom: insets.bottom + 78 },
+          ]}
         >
           {!audio && (
             <View style={styles.card}>
               <Ionicons
                 name="musical-notes-outline"
                 size={48}
-                color="#38BDF8"
+                color={cores.destaque}
               />
 
               <Text style={styles.texto}>Meus áudios</Text>
@@ -378,7 +469,7 @@ export default function AudiosScreen() {
                 <Ionicons
                   name="folder-open-outline"
                   size={22}
-                  color="#FFFFFF"
+                  color={cores.sobreBotao}
                 />
 
                 <Text style={styles.textoBotao}>Selecionar áudio</Text>
@@ -398,7 +489,7 @@ export default function AudiosScreen() {
                   <Ionicons
                     name="folder-open-outline"
                     size={18}
-                    color="#FFFFFF"
+                    color={cores.destaque}
                   />
                   <Text style={styles.tempo}>Trocar</Text>
                 </Pressable>
@@ -406,7 +497,7 @@ export default function AudiosScreen() {
                   <Ionicons
                     name="close-circle-outline"
                     size={25}
-                    color="#F87171"
+                    color={cores.erro}
                   />
                 </Pressable>
               </View>
@@ -443,12 +534,12 @@ export default function AudiosScreen() {
                 <Ionicons
                   name={previa ?"pause" : "play"}
                   size={22}
-                  color="#FFFFFF"
+                  color={cores.sobreBotao}
                 />
                 <Text style={styles.textoBotao}>
                   {previa ? "Parar prévia" : "Ouvir trecho"}
                 </Text>
-                <Text style={styles.tempo}>
+                <Text style={[styles.tempo, { color: cores.sobreBotao }]}>
                   {tempoPreciso(posicaoLimitada)}
                 </Text>
               </Pressable>
@@ -462,7 +553,9 @@ export default function AudiosScreen() {
                   step={1}
                   value={fadeIn}
                   onValueChange={(v) => setFadeIn(Math.min(v, limiteFade))}
-                  thumbTintColor="#38BDF8"
+                  thumbTintColor={cores.destaque}
+                  minimumTrackTintColor={cores.destaque}
+                  maximumTrackTintColor={cores.borda}
                 />
               </View>
 
@@ -476,7 +569,9 @@ export default function AudiosScreen() {
                   step={1}
                   value={fadeOut}
                   onValueChange={(v) => setFadeOut(Math.min(v, limiteFade))}
-                  thumbTintColor="#38BDF8"
+                  thumbTintColor={cores.destaque}
+                  minimumTrackTintColor={cores.destaque}
+                  maximumTrackTintColor={cores.borda}
                 />
               </View>
 
@@ -491,7 +586,9 @@ export default function AudiosScreen() {
                   step={0.05}
                   value={volume}
                   onValueChange={setVolume}
-                  thumbTintColor="#38BDF8"
+                  thumbTintColor={cores.destaque}
+                  minimumTrackTintColor={cores.destaque}
+                  maximumTrackTintColor={cores.borda}
                 />
               </View>
             </View>
@@ -500,14 +597,27 @@ export default function AudiosScreen() {
             <View style={styles.cardAudio}>
               <Text style={styles.texto}>Salvar recorte</Text>
               <Text style={styles.tempo}>Nome do arquivo</Text>
-              <TextInput
-                style={styles.campoNome}
-                value={nomeArquivo}
-                onChangeText={setNomeArquivo}
-                editable={!ocupado}
-                placeholder="Nome do arquivo"
-                placeholderTextColor="#94A3B8"
-              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Editar nome do arquivo"
+                disabled={ocupado}
+                onPress={() => {
+                  setRascunhoNome(nomeArquivo);
+                  alturaModalSemTeclado.current = 0;
+                  setAlturaModal(0);
+                  setEditandoNome(true);
+                }}
+                style={[styles.campoNome, styles.campoNomeBotao]}
+              >
+                <Text numberOfLines={1} style={styles.nomeEditavel}>
+                  {nomeArquivo || "Nome do arquivo"}
+                </Text>
+                <Ionicons
+                  name="pencil-outline"
+                  size={18}
+                  color={cores.destaque}
+                />
+              </Pressable>
               <Text style={styles.tempo}>Formato</Text>
               <View style={styles.opcoes}>
                 {(["mp3", "wav"] as const).map((item) => (
@@ -520,7 +630,12 @@ export default function AudiosScreen() {
                       formato === item && styles.opcaoAtiva,
                     ]}
                   >
-                    <Text style={styles.textoBotao}>{item.toUpperCase()}</Text>
+                    <Text
+                      style={[
+                        styles.textoOpcao,
+                        formato === item && { color: cores.sobreBotao },
+                      ]}
+                    >{item.toUpperCase()}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -538,7 +653,12 @@ export default function AudiosScreen() {
                           qualidade === item && styles.opcaoAtiva,
                         ]}
                       >
-                        <Text style={styles.textoBotao}>{item}</Text>
+                        <Text
+                          style={[
+                            styles.textoOpcao,
+                            qualidade === item && { color: cores.sobreBotao },
+                          ]}
+                        >{item}</Text>
                       </Pressable>
                     ))}
                   </View>
@@ -575,22 +695,107 @@ export default function AudiosScreen() {
             </View>
           )}
         </ScrollView>
+        <Modal
+          visible={editandoNome}
+          transparent
+          animationType="fade"
+          onRequestClose={fecharNome}
+          onShow={() => campoRenomear.current?.focus()}
+        >
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
+            style={styles.nomeFundo}
+            onLayout={(evento) => {
+              const altura = evento.nativeEvent.layout.height;
+              alturaModalSemTeclado.current = Math.max(
+                alturaModalSemTeclado.current,
+                altura,
+              );
+              setAlturaModal(altura);
+            }}
+          >
+            <View
+              style={[
+                styles.nomeCentro,
+                Platform.OS === "android" && { paddingBottom: espacoTeclado },
+              ]}
+            >
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                bounces={false}
+                style={styles.nomeRolagem}
+                contentContainerStyle={styles.nomeConteudo}
+              >
+                <View style={styles.nomeModal}>
+                  <Text style={styles.texto}>Nome do arquivo</Text>
+                  <TextInput
+                    ref={campoRenomear}
+                    style={styles.campoNome}
+                    value={rascunhoNome}
+                    onChangeText={setRascunhoNome}
+                    placeholder="Nome do arquivo"
+                    placeholderTextColor={cores.textoSecundario}
+                    returnKeyType="done"
+                    onSubmitEditing={confirmarNome}
+                    selectTextOnFocus
+                  />
+                  <View style={styles.opcoes}>
+                    <Pressable style={styles.opcao} onPress={fecharNome}>
+                      <Text style={styles.textoOpcao}>Cancelar</Text>
+                    </Pressable>
+                    <Pressable
+                      style={[
+                        styles.opcao,
+                        styles.opcaoAtiva,
+                        !rascunhoNome.trim() && { opacity: 0.5 },
+                      ]}
+                      disabled={!rascunhoNome.trim()}
+                      onPress={confirmarNome}
+                    >
+                      <Text style={styles.textoBotao}>Confirmar</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              </ScrollView>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
         <AlertaPersonalizado alerta={alerta} onFechar={() => setAlerta(null)} />
       </SafeAreaView>
     </ImageBackground>
   );
 }
 
-const styles = StyleSheet.create({
-  linhaEfeito: { flexDirection: "row", alignItems: "center", minHeight: 34 },
+const criarEstilos = (cores: CoresTema) => StyleSheet.create({
+  textoOpcao: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 14,
+    color: cores.texto,
+  },
+
+  linhaEfeito: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 34,
+  },
+
   rotuloEfeito: {
     width: 105,
     fontFamily: "Poppins_500Medium",
     fontSize: 11,
-    color: "#CBD5E1",
+    color: cores.textoSecundario,
   },
-  sliderEfeito: { flex: 1, height: 34 },
-  ferramentas: { flexDirection: "row", gap: 8 },
+
+  sliderEfeito: {
+    flex: 1,
+    height: 34,
+  },
+
+  ferramentas: {
+    flexDirection: "row",
+    gap: 8,
+  },
+
   ferramenta: {
     flexDirection: "row",
     alignItems: "center",
@@ -599,48 +804,106 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     minHeight: 34,
     borderRadius: 12,
-    backgroundColor: "rgba(7, 17, 31, 0.55)",
+    backgroundColor: cores.campo,
   },
+
   intervalo: {
     alignSelf: "flex-start",
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 12,
-    backgroundColor: "rgba(7, 17, 31, 0.55)",
+    backgroundColor: cores.campo,
   },
+
   playRecorte: {
     minHeight: 40,
     borderRadius: 12,
-    backgroundColor: "#0369A1",
+    backgroundColor: cores.botao,
     flexDirection: "row",
     gap: 8,
     alignItems: "center",
     justifyContent: "center",
   },
+
   campoNome: {
-    backgroundColor: "rgba(7, 17, 31, 0.55)",
+    backgroundColor: cores.campo,
     borderWidth: 1,
-    borderColor: "rgba(56, 189, 248, 0.35)",
+    borderColor: cores.borda,
     borderRadius: 12,
     padding: 8,
-    color: "#FFFFFF",
+    color: cores.texto,
     fontFamily: "Poppins_400Regular",
     fontSize: 13,
   },
-  opcoes: { flexDirection: "row", gap: 8 },
+
+  campoNomeBotao: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 40,
+  },
+
+  nomeEditavel: {
+    flex: 1,
+    color: cores.texto,
+    fontFamily: "Poppins_400Regular",
+    fontSize: 13,
+  },
+
+  nomeFundo: {
+    flex: 1,
+    backgroundColor: cores.overlay,
+  },
+
+  nomeCentro: {
+    flex: 1,
+    justifyContent: "center",
+    paddingHorizontal: 24,
+  },
+
+  nomeRolagem: {
+    flexGrow: 0,
+  },
+
+  nomeConteudo: {
+    paddingVertical: 16,
+    alignItems: "center",
+  },
+
+  nomeModal: {
+    width: "100%",
+    maxWidth: 420,
+    gap: 16,
+    padding: 18,
+    borderRadius: 20,
+    backgroundColor: cores.superficie,
+    borderWidth: 1,
+    borderColor: cores.borda,
+  },
+
+  opcoes: {
+    flexDirection: "row",
+    gap: 8,
+  },
+
   opcao: {
     flex: 1,
-    backgroundColor: "rgba(7, 17, 31, 0.55)",
+    backgroundColor: cores.campo,
     borderWidth: 1,
-    borderColor: "#475569",
+    borderColor: cores.borda,
     borderRadius: 12,
     paddingVertical: 8,
     alignItems: "center",
   },
-  opcaoAtiva: { backgroundColor: "#0369A1", borderColor: "#38BDF8" },
+
+  opcaoAtiva: {
+    backgroundColor: cores.botao,
+    borderColor: cores.destaque,
+  },
+
   background: {
     flex: 1,
-    backgroundColor: "#07111F",
+    backgroundColor: cores.fundo,
   },
 
   container: {
@@ -651,29 +914,51 @@ const styles = StyleSheet.create({
 
   tituloContainer: {
     alignItems: "center",
-    paddingTop: 35,
+    paddingTop: 23,
     paddingBottom: 7,
   },
 
-  titulo: {
-    width: "80%",
+  botaoVoltar: {
+    position: "absolute",
+    top: 28,
+    left: 0,
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: cores.iconeFundo,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 1,
+  },
+
+  areaTitulo: {
+    width: "70%",
     height: 52,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  titulo: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 24,
+    color: cores.texto,
+    textAlign: "center",
   },
 
   rolagem: {
     flex: 1,
-    marginBottom: 70,
   },
+
   conteudo: {
     gap: 8,
     paddingBottom: 0,
   },
 
   card: {
-    backgroundColor: "rgba(15, 23, 42, 0.65)",
+    backgroundColor: cores.card,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: "rgba(56, 189, 248, 0.35)",
+    borderColor: cores.borda,
     padding: 20,
     alignItems: "center",
     gap: 10,
@@ -682,18 +967,18 @@ const styles = StyleSheet.create({
   texto: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 18,
-    color: "#FFFFFF",
+    color: cores.texto,
   },
 
   descricao: {
     fontFamily: "Poppins_400Regular",
     fontSize: 13,
-    color: "#94A3B8",
+    color: cores.textoSecundario,
     textAlign: "center",
   },
 
   botao: {
-    backgroundColor: "#0369A1",
+    backgroundColor: cores.botao,
     borderRadius: 13,
     paddingVertical: 8,
     paddingHorizontal: 20,
@@ -708,14 +993,14 @@ const styles = StyleSheet.create({
   textoBotao: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 14,
-    color: "#FFFFFF",
+    color: cores.sobreBotao,
   },
 
   cardAudio: {
-    backgroundColor: "rgba(15, 23, 42, 0.65)",
+    backgroundColor: cores.card,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: "rgba(56, 189, 248, 0.35)",
+    borderColor: cores.borda,
     padding: 8,
     gap: 4,
   },
@@ -735,7 +1020,7 @@ const styles = StyleSheet.create({
   nomeAudio: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 14,
-    color: "#FFFFFF",
+    color: cores.texto,
   },
 
   player: {
@@ -756,7 +1041,7 @@ const styles = StyleSheet.create({
   tempo: {
     fontFamily: "Poppins_500Medium",
     fontSize: 12,
-    color: "#CBD5E1",
+    color: cores.textoSecundario,
   },
 
   controles: {
@@ -780,9 +1065,9 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: "#0369A1",
+    backgroundColor: cores.botao,
     borderWidth: 1,
-    borderColor: "#38BDF8",
+    borderColor: cores.destaque,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -790,6 +1075,6 @@ const styles = StyleSheet.create({
   segundos: {
     fontFamily: "Poppins_500Medium",
     fontSize: 10,
-    color: "#94A3B8",
+    color: cores.textoSecundario,
   },
 });

@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -15,9 +16,11 @@ class AudioEngineModule : Module() {
 
     private var pickerPromise: Promise? = null
     private val pickerRequestCode = 7821
+    private val geracaoOndas = AtomicLong(0)
 
     override fun definition() = ModuleDefinition {
         Name("AudioEngine")
+        Events("onWaveformProgress")
 
         AsyncFunction("abrirArchive") {
             tipo: String, multiplo: Boolean, promise: Promise ->
@@ -220,38 +223,38 @@ class AudioEngineModule : Module() {
         }
 
         AsyncFunction("verificar") { true }
-AsyncFunction("extrairOndas") {
-    uri: String, quantidade: Int, promise: Promise ->
+        AsyncFunction("extrairOndas") {
+            uri: String, quantidade: Int, promise: Promise ->
 
-    val context = appContext.reactContext
+            val context = appContext.reactContext
 
-    if (context == null) {
-        promise.reject(
-            "WAVEFORM_ERROR",
-            "Contexto indisponível.",
-            null
-        )
-    } else {
-        Thread {
-            try {
-                val ondas = AudioWaveform.extrair(
-                    context,
-                    uri,
-                    quantidade
-                )
-
-                promise.resolve(ondas)
-
-            } catch (error: Exception) {
-                promise.reject(
-                    "WAVEFORM_ERROR",
-                    error.message,
-                    error
-                )
+            if (context == null) {
+                promise.reject("WAVEFORM_ERROR", "Contexto indisponível.", null)
+            } else {
+                val geracao = geracaoOndas.incrementAndGet()
+                Thread {
+                    try {
+                        val ondas = AudioWaveform.extrairComProgresso(
+                            context,
+                            uri,
+                            quantidade,
+                            progressoOndas = { parciais ->
+                                if (geracaoOndas.get() == geracao) {
+                                    sendEvent(
+                                        "onWaveformProgress",
+                                        mapOf("uri" to uri, "ondas" to parciais)
+                                    )
+                                }
+                            },
+                            cancelado = { geracaoOndas.get() != geracao }
+                        )
+                        promise.resolve(ondas)
+                    } catch (error: Exception) {
+                        promise.reject("WAVEFORM_ERROR", error.message, error)
+                    }
+                }.start()
             }
-        }.start()
-    }
-}
+        }
         AsyncFunction("recortar") {
             uri: String, inicio: Double, fim: Double,
             fadeIn: Double, fadeOut: Double, volume: Double ->

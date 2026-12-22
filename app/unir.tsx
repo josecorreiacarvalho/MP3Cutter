@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
 import * as Sharing from "expo-sharing";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   ImageBackground,
@@ -16,12 +16,15 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useTema, type CoresTema } from "../tema";
 import AudioEngine from "../modules/audio-engine";
 import { obterPasta, salvarRecorte } from "../armazenamento";
 import { selecionarArquivo } from "../modules/audio-engine/seletor";
 
 export default function Tela() {
   const router = useRouter();
+  const { cores, imagemFundo } = useTema();
+  const s = useMemo(() => criarEstilos(cores), [cores]);
   const [alerta, setAlerta] = useState<DadosAlerta | null>(null);
   const unir = true;
   const [arquivos, setArquivos] = useState<
@@ -51,7 +54,11 @@ export default function Tela() {
       if (!unir) setNome(r.assets[0].name.replace(/\.[^.]+$/, ""));
       else if (!nome) setNome("Audios-unidos");
     } catch (e) {
-      setAlerta({ titulo: "Erro", mensagem: String(e), tipo: "erro" });
+      setAlerta({
+        titulo: "Erro",
+        mensagem: String(e),
+        tipo: "erro",
+      });
     }
   }
   function mover(i: number, passo: number) {
@@ -67,7 +74,11 @@ export default function Tela() {
   async function processar() {
     if (ocupado || arquivos.length < (unir ? 2 : 1)) return;
     if (!AudioEngine) {
-      setAlerta({ titulo: "Módulo indisponível", mensagem: "Use o APK instalado para processar áudio.", tipo: "atencao" });
+      setAlerta({
+        titulo: "Módulo indisponível",
+        mensagem: "Use o APK instalado para processar áudio.",
+        tipo: "atencao",
+      });
       return;
     }
     limparResultado();
@@ -82,7 +93,11 @@ export default function Tela() {
       player.replace({ uri });
       setResultado(uri);
     } catch (e) {
-      setAlerta({ titulo: "Erro ao processar", mensagem: String(e), tipo: "erro" });
+      setAlerta({
+        titulo: "Erro ao processar",
+        mensagem: String(e),
+        tipo: "erro",
+      });
     } finally {
       setOcupado(false);
     }
@@ -91,19 +106,35 @@ export default function Tela() {
     if (!resultado || ocupado) return;
     const n = nome.trim().replace(/\.mp3$/i, "");
     if (!n || /[\\/:*?"<>|]/.test(n)) {
-      setAlerta({ titulo: "Nome inválido", mensagem: "Informe um nome válido para o MP3.", tipo: "atencao" });
+      setAlerta({
+        titulo: "Nome inválido",
+        mensagem: "Informe um nome válido para o MP3.",
+        tipo: "atencao",
+      });
       return;
     }
     setOcupado(true);
     try {
       if (!(await obterPasta())) {
-        setAlerta({ titulo: "Pasta não configurada", mensagem: "Escolha a pasta de armazenamento em Ajustes.", tipo: "atencao" });
+        setAlerta({
+          titulo: "Pasta não configurada",
+          mensagem: "Escolha a pasta de armazenamento em Ajustes.",
+          tipo: "atencao",
+        });
         return;
       }
       await salvarRecorte(resultado, n, "mp3");
-      setAlerta({ titulo: "Concluído", mensagem: "Áudio salvo com sucesso.", tipo: "sucesso" });
+      setAlerta({
+        titulo: "Concluído",
+        mensagem: "Áudio salvo com sucesso.",
+        tipo: "sucesso",
+      });
     } catch (e) {
-      setAlerta({ titulo: "Erro ao salvar", mensagem: String(e), tipo: "erro" });
+      setAlerta({
+        titulo: "Erro ao salvar",
+        mensagem: String(e),
+        tipo: "erro",
+      });
     } finally {
       setOcupado(false);
     }
@@ -113,14 +144,22 @@ export default function Tela() {
     try {
       if (await Sharing.isAvailableAsync())
         await Sharing.shareAsync(resultado, { mimeType: "audio/mpeg" });
-      else setAlerta({ titulo: "Compartilhamento indisponível", mensagem: "O compartilhamento não está disponível neste aparelho.", tipo: "atencao" });
+      else setAlerta({
+        titulo: "Compartilhamento indisponível",
+        mensagem: "O compartilhamento não está disponível neste aparelho.",
+        tipo: "atencao",
+      });
     } catch (e) {
-      setAlerta({ titulo: "Erro", mensagem: String(e), tipo: "erro" });
+      setAlerta({
+        titulo: "Erro",
+        mensagem: String(e),
+        tipo: "erro",
+      });
     }
   }
   return (
     <ImageBackground
-      source={require("../assets/images/mp3-fundo.png")}
+      source={imagemFundo}
       style={s.fundo}
       resizeMode="cover"
     >
@@ -131,7 +170,11 @@ export default function Tela() {
             disabled={ocupado}
             onPress={() => router.back()}
           >
-            <Ionicons name="arrow-back" size={25} color="#38BDF8" />
+            <Ionicons
+              name="arrow-back"
+              size={25}
+              color={cores.destaque}
+            />
           </Pressable>
           <Text style={s.titulo}>{titulo}</Text>
           <View style={{ width: 42 }} />
@@ -146,7 +189,11 @@ export default function Tela() {
               {unir ? "Áudios selecionados" : "Vídeo selecionado"}
             </Text>
             <Pressable disabled={ocupado} style={s.botao} onPress={selecionar}>
-              <Ionicons name="folder-open-outline" size={22} color="white" />
+              <Ionicons
+                name="folder-open-outline"
+                size={22}
+                color={cores.sobreBotao}
+              />
               <Text style={s.botaoTexto}>
                 {unir ? "Adicionar áudios" : "Selecionar vídeo"}
               </Text>
@@ -166,7 +213,7 @@ export default function Tela() {
                       <Ionicons
                         name="arrow-up"
                         size={23}
-                        color={i === 0 ? "#64748B" : "#38BDF8"}
+                        color={i === 0 ? cores.textoSecundario : cores.destaque}
                       />
                     </Pressable>
                     <Pressable
@@ -177,7 +224,9 @@ export default function Tela() {
                         name="arrow-down"
                         size={23}
                         color={
-                          i === arquivos.length - 1 ? "#64748B" : "#38BDF8"
+                          i === arquivos.length - 1
+                            ? cores.textoSecundario
+                            : cores.destaque
                         }
                       />
                     </Pressable>
@@ -191,7 +240,7 @@ export default function Tela() {
                       <Ionicons
                         name="trash-outline"
                         size={23}
-                        color="#F87171"
+                        color={cores.erro}
                       />
                     </Pressable>
                   </>
@@ -215,7 +264,12 @@ export default function Tela() {
                     setQualidade(q);
                   }}
                 >
-                  <Text style={s.texto}>{q}</Text>
+                  <Text
+                    style={[
+                      s.texto,
+                      qualidade === q && { color: cores.sobreBotao },
+                    ]}
+                  >{q}</Text>
                 </Pressable>
               ))}
             </View>
@@ -226,7 +280,8 @@ export default function Tela() {
               value={nome}
               onChangeText={setNome}
               placeholder="Nome do MP3"
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={cores.textoSecundario}
+              selectionColor={cores.destaque}
               style={s.input}
             />
             <Pressable
@@ -240,12 +295,12 @@ export default function Tela() {
               onPress={processar}
             >
               {ocupado ? (
-                <ActivityIndicator color="white" />
+                <ActivityIndicator color={cores.sobreBotao} />
               ) : (
                 <Ionicons
                   name={unir ? "git-merge-outline" : "swap-horizontal-outline"}
                   size={22}
-                  color="white"
+                  color={cores.sobreBotao}
                 />
               )}
               <Text style={s.botaoTexto}>
@@ -279,14 +334,18 @@ export default function Tela() {
                 <Ionicons
                   name={status.playing ? "pause" : "play"}
                   size={22}
-                  color="white"
+                  color={cores.sobreBotao}
                 />
                 <Text style={s.botaoTexto}>
                   {status.playing ? "Pausar" : "Ouvir áudio"}
                 </Text>
               </Pressable>
               <Pressable disabled={ocupado} style={s.botao} onPress={salvar}>
-                <Ionicons name="save-outline" size={22} color="white" />
+                <Ionicons
+                  name="save-outline"
+                  size={22}
+                  color={cores.sobreBotao}
+                />
                 <Text style={s.botaoTexto}>Salvar MP3</Text>
               </Pressable>
               <Pressable
@@ -294,7 +353,11 @@ export default function Tela() {
                 style={s.botao}
                 onPress={compartilhar}
               >
-                <Ionicons name="share-social-outline" size={22} color="white" />
+                <Ionicons
+                  name="share-social-outline"
+                  size={22}
+                  color={cores.sobreBotao}
+                />
                 <Text style={s.botaoTexto}>Compartilhar</Text>
               </Pressable>
             </View>
@@ -305,77 +368,114 @@ export default function Tela() {
     </ImageBackground>
   );
 }
-const s = StyleSheet.create({
-  fundo: { flex: 1, backgroundColor: "#07111F" },
-  container: { flex: 1, paddingHorizontal: 12 },
+const criarEstilos = (cores: CoresTema) => StyleSheet.create({
+  fundo: {
+    flex: 1,
+    backgroundColor: cores.fundo,
+  },
+
+  container: {
+    flex: 1,
+    paddingHorizontal: 12,
+  },
+
   cabecalho: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingTop: 35,
-    paddingBottom: 35,
+    paddingTop: 23,
+    paddingBottom: 23,
   },
+
   titulo: {
     flex: 1,
     textAlign: "center",
     fontFamily: "Poppins_700Bold",
     fontSize: 23,
-    color: "#0C304A",
-    textShadowColor: "rgba(255, 255, 255, 0.35)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
+    color: cores.texto,
   },
+
   voltar: {
     width: 42,
     height: 42,
     borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(15, 23, 42, 0.65)",
+    backgroundColor: cores.iconeFundo,
     borderWidth: 1,
-    borderColor: "rgba(56, 189, 248, 0.35)",
+    borderColor: cores.borda,
   },
-  conteudo: { gap: 12, paddingBottom: 30 },
+
+  conteudo: {
+    gap: 12,
+    paddingBottom: 30,
+  },
+
   card: {
-    backgroundColor: "rgba(15, 23, 42, 0.65)",
+    backgroundColor: cores.card,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: "rgba(56, 189, 248, 0.35)",
+    borderColor: cores.borda,
     padding: 15,
     gap: 12,
   },
-  sub: { fontFamily: "Poppins_600SemiBold", fontSize: 16, color: "#E2E8F0" },
-  texto: { fontFamily: "Poppins_400Regular", fontSize: 13, color: "#CBD5E1" },
-  linha: { flexDirection: "row", alignItems: "center", gap: 8 },
+
+  sub: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 16,
+    color: cores.texto,
+  },
+
+  texto: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 13,
+    color: cores.textoSecundario,
+  },
+
+  linha: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+
   botao: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#0369A1",
+    backgroundColor: cores.botao,
     borderRadius: 13,
     paddingVertical: 12,
     gap: 8,
   },
+
   botaoTexto: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 14,
-    color: "#FFFFFF",
+    color: cores.sobreBotao,
   },
+
   opcao: {
+    backgroundColor: cores.campo,
     flex: 1,
     alignItems: "center",
     paddingVertical: 10,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: cores.borda,
   },
-  ativa: { backgroundColor: "#0369A1", borderColor: "#38BDF8" },
+
+  ativa: {
+    backgroundColor: cores.botao,
+    borderColor: cores.destaque,
+  },
+
   input: {
+    backgroundColor: cores.campo,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: cores.borda,
     borderRadius: 12,
     padding: 12,
-    color: "#E2E8F0",
+    color: cores.texto,
     fontFamily: "Poppins_400Regular",
   },
 });

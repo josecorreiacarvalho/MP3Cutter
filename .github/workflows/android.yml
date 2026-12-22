@@ -1,4 +1,4 @@
-name: Gerar APK MP3Cutter
+name: Gerar APK MP3Cutter 2.0
 
 on:
   workflow_dispatch:
@@ -6,6 +6,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     steps:
       - name: Baixar projeto
@@ -23,22 +24,46 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Instalar dependencias
+      - name: Instalar dependências
         run: npm ci
+
+      - name: Verificar TypeScript
+        run: npx tsc --noEmit
 
       - name: Gerar projeto Android
         run: npx expo prebuild --platform android --clean
 
-      - name: Permissao Gradle
+      - name: Permissão Gradle
         run: chmod +x android/gradlew
 
-      - name: Gerar APK
+      - name: Gerar APK Release
         working-directory: android
         run: ./gradlew assembleRelease --refresh-dependencies --stacktrace --info
+
+      - name: Verificar APK
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+
+          AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)
+
+          "$AAPT" dump badging "$APK" > apk-info.txt
+
+          cat apk-info.txt
+
+          grep -F "versionName='2.0.0'" apk-info.txt
+          grep -F "versionCode='2'" apk-info.txt
+
+          echo "Versão 2.0.0 confirmada."
+
+      - name: Preparar APK
+        run: |
+          mkdir -p apk
+          cp android/app/build/outputs/apk/release/app-release.apk apk/MP3Cutter-2.0.apk
 
       - name: Disponibilizar APK
         uses: actions/upload-artifact@v4
         with:
-          name: MP3Cutter
-          path: android/app/build/outputs/apk/release/*.apk
+          name: MP3Cutter-2.0
+          path: apk/MP3Cutter-2.0.apk
           if-no-files-found: error
+          retention-days: 15

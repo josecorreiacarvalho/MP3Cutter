@@ -1,37 +1,60 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
+import { useMemo, useRef } from "react";
 import {
-  Image,
+  Alert,
+  ImageBackground,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  ImageBackground,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useRef } from "react";
-import { Alert } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { selecionarArquivo } from "../../modules/audio-engine/seletor";
+import { useTema, type CoresTema } from "@/tema";
+
+const atalhos = [
+  {
+    titulo: "Meus recortes",
+    descricao: "Acesse seus áudios salvos.",
+    icone: "folder-open-outline",
+    rota: "/recortes",
+  },
+  {
+    titulo: "Converter áudio",
+    descricao: "Transforme vídeos em MP3.",
+    icone: "swap-horizontal-outline",
+    rota: "/converter",
+  },
+  {
+    titulo: "Unir áudios",
+    descricao: "Junte músicas em um único arquivo.",
+    icone: "git-merge-outline",
+    rota: "/unir",
+  },
+] as const;
 
 export default function HomeScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { cores, imagemFundo, tema } = useTema();
+  const styles = useMemo(
+    () => criarEstilos(cores, tema === "claro"),
+    [cores, tema],
+  );
   const selecionando = useRef(false);
 
   async function abrirAudio() {
     if (selecionando.current) return;
-
     selecionando.current = true;
-
     try {
       const resultado = await selecionarArquivo({
         type: "audio/*",
         multiple: false,
         copyToCacheDirectory: true,
       });
-
       if (resultado.canceled) return;
-
       router.push({
         pathname: "/(tabs)/audios",
         params: {
@@ -51,168 +74,193 @@ export default function HomeScreen() {
 
   return (
     <ImageBackground
-      source={require("../../assets/images/mp3-fundo.png")}
+      source={imagemFundo}
       style={styles.background}
       resizeMode="cover"
     >
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView
+        style={styles.container}
+        edges={["top", "left", "right"]}
+      >
         <View style={styles.cabecalho}>
-          <Image
-            source={require("../../assets/images/mp3-logo.png")}
-            style={styles.logo}
-            resizeMode="contain"
-          />
+          <View style={styles.marca}>
+            <Ionicons
+              name="cut-outline"
+              size={38}
+              color={cores.destaque}
+            />
+            <Ionicons
+              name="pulse"
+              size={29}
+              color={cores.destaque}
+            />
+          </View>
+          <Text style={styles.titulo}>MP3 Cutter</Text>
         </View>
-
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.conteudo}
+          style={{ flex: 1 }}
+          contentContainerStyle={[
+            styles.conteudo,
+            { paddingBottom: insets.bottom + 78 },
+          ]}
         >
-          {/* Cortar áudio */}
           <Pressable
-            style={styles.cardPrincipal}
+            accessibilityRole="button"
+            accessibilityLabel="Selecionar áudio para recortar"
+            style={({ pressed }) => [
+              styles.cardPrincipal,
+              pressed && styles.pressionado,
+            ]}
             onPress={abrirAudio}
           >
             <View style={styles.linha}>
-              <View style={styles.icone}>
-                <Ionicons name="cut-outline" size={32} color="#38BDF8" />
+              <View style={styles.iconePrincipal}>
+                <Ionicons
+                  name="cut-outline"
+                  size={36}
+                  color={cores.destaque}
+                />
               </View>
-
               <View style={styles.informacoes}>
-                <Text style={styles.cardTitulo}>Cortar áudio</Text>
-
-                <Text style={styles.descricao}>
-                  Recorte suas músicas e áudios.
-                </Text>
+                <Text style={styles.cardTituloPrincipal}>Cortar áudio</Text>
+                <Text style={styles.descricao}>Recorte suas músicas e áudios.</Text>
               </View>
             </View>
-
-            <View style={styles.onda}>
-              {Array.from({ length: 45 }, (_, i) => (
+            <View
+              style={styles.onda}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            >
+              {Array.from({ length: 40 }, (_, i) => (
                 <View
                   key={i}
                   style={{
                     width: 3,
-                    height: 8 + Math.abs(Math.sin(i * 1.8)) * 36,
+                    height:
+                      8 + Math.abs(
+                        Math.sin(i * 1.65) * Math.cos(i * 0.39),
+                      ) * 46,
                     borderRadius: 3,
-                    backgroundColor: i > 8 && i < 36 ? "#38BDF8" : "#334155",
+                    backgroundColor:
+                      i > 6 && i < 34
+                        ? cores.destaque
+                        : cores.ondaExterna,
                   }}
                 />
               ))}
             </View>
-
             <View style={styles.botao}>
-              <Ionicons name="folder-open-outline" size={21} color="#FFFFFF" />
-
+              <Ionicons
+                name="folder-open-outline"
+                size={23}
+                color={cores.sobreBotao}
+              />
               <Text style={styles.botaoTexto}>Selecionar áudio</Text>
             </View>
           </Pressable>
-
-          {/* Meus recortes */}
-          <Pressable
-            style={styles.card}
-            onPress={() => router.push("/recortes")}
-          >
-            <View style={styles.icone}>
-              <Ionicons name="folder-open-outline" size={28} color="#38BDF8" />
-            </View>
-
-            <View style={styles.informacoes}>
-              <Text style={styles.cardTitulo}>Meus recortes</Text>
-
-              <Text style={styles.descricao}>Acesse seus áudios salvos.</Text>
-            </View>
-
-          </Pressable>
-
-          {/* Converter áudio */}
-          <Pressable
-            style={styles.card}
-            onPress={() => router.push("/converter")}
-          >
-            <View style={styles.icone}>
-              <Ionicons
-                name="swap-horizontal-outline"
-                size={28}
-                color="#38BDF8"
-              />
-            </View>
-
-            <View style={styles.informacoes}>
-              <Text style={styles.cardTitulo}>Converter áudio</Text>
-
-              <Text style={styles.descricao}>Transforme vídeos em MP3.</Text>
-            </View>
-
-          </Pressable>
-
-          {/* Unir áudios */}
-          <Pressable style={styles.card} onPress={() => router.push("/unir")}>
-            <View style={styles.icone}>
-              <Ionicons name="git-merge-outline" size={28} color="#38BDF8" />
-            </View>
-
-            <View style={styles.informacoes}>
-              <Text style={styles.cardTitulo}>Unir áudios</Text>
-
-              <Text style={styles.descricao}>
-                Junte músicas em um único arquivo.
-              </Text>
-            </View>
-
-          </Pressable>
+          {atalhos.map((item) => (
+            <Pressable
+              key={item.rota}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.card,
+                pressed && styles.pressionado,
+              ]}
+              onPress={() => router.push(item.rota)}
+            >
+              <View style={styles.icone}>
+                <Ionicons
+                  name={item.icone}
+                  size={29}
+                  color={cores.destaque}
+                />
+              </View>
+              <View style={styles.informacoes}>
+                <Text style={styles.cardTitulo}>{item.titulo}</Text>
+                <Text style={styles.descricao}>{item.descricao}</Text>
+              </View>
+            </Pressable>
+          ))}
         </ScrollView>
       </SafeAreaView>
     </ImageBackground>
   );
 }
 
-const styles = StyleSheet.create({
+const criarEstilos = (cores: CoresTema, claro: boolean) => StyleSheet.create({
+  background: {
+    flex: 1,
+    backgroundColor: cores.fundo,
+  },
+
   container: {
     flex: 1,
     paddingHorizontal: 12,
-    backgroundColor: "transparent",
-  },
-
-  background: {
-    flex: 1,
-    backgroundColor: "#07111F",
   },
 
   cabecalho: {
+    flexDirection: "row",
     alignItems: "center",
-    paddingTop: 35,
-    paddingBottom: 25,
+    justifyContent: "center",
+    gap: 8,
+    paddingTop: 28,
+    paddingBottom: 28,
   },
 
-  logo: {
-    width: "80%",
-    height: 80,
+  marca: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingRight: 8,
+    borderRightWidth: 1,
+    borderRightColor: cores.borda,
+  },
+
+  titulo: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 28,
+    color: cores.texto,
+    flexShrink: 1,
   },
 
   conteudo: {
+    flexGrow: 1,
     gap: 12,
-    paddingBottom: 100,
+    paddingHorizontal: 2,
+    paddingTop: 3,
+    paddingBottom: 8,
   },
 
   cardPrincipal: {
-    backgroundColor: "rgba(15, 23, 42, 0.75)",
-    borderRadius: 22,
+    flexGrow: 1,
+    justifyContent: "center",
+    backgroundColor: cores.card,
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: "rgba(56, 189, 248, 0.45)",
+    borderColor: cores.borda,
     padding: 16,
     gap: 16,
+    elevation: claro ? 4 : 0,
+    shadowColor: cores.sombra,
   },
 
   card: {
+    flexGrow: 1,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(15, 23, 42, 0.65)",
+    backgroundColor: cores.card,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: "rgba(56, 189, 248, 0.35)",
-    padding: 15,
+    borderColor: cores.borda,
+    padding: 12,
     gap: 12,
+    minHeight: 76,
+    elevation: claro ? 3 : 0,
+    shadowColor: cores.sombra,
+  },
+
+  pressionado: {
+    opacity: 0.78,
   },
 
   linha: {
@@ -221,11 +269,21 @@ const styles = StyleSheet.create({
     gap: 12,
   },
 
+  iconePrincipal: {
+    width: 56,
+    height: 56,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRightWidth: 1,
+    borderRightColor: cores.borda,
+    paddingRight: 8,
+  },
+
   icone: {
     width: 52,
     height: 52,
     borderRadius: 15,
-    backgroundColor: "rgba(56, 189, 248, 0.10)",
+    backgroundColor: cores.iconeFundo,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -234,39 +292,46 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
+  cardTituloPrincipal: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 22,
+    color: cores.texto,
+  },
+
   cardTitulo: {
     fontFamily: "Poppins_600SemiBold",
-    fontSize: 16,
-    color: "#E2E8F0",
+    fontSize: 17,
+    color: cores.texto,
   },
 
   descricao: {
     fontFamily: "Poppins_400Regular",
     fontSize: 12,
-    color: "#94A3B8",
+    color: cores.textoSecundario,
   },
 
   onda: {
-    height: 50,
+    height: 60,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     overflow: "hidden",
+    paddingHorizontal: 6,
   },
 
   botao: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#0369A1",
-    borderRadius: 13,
-    paddingVertical: 12,
-    gap: 8,
+    backgroundColor: cores.botao,
+    borderRadius: 15,
+    minHeight: 50,
+    gap: 9,
   },
 
   botaoTexto: {
-    fontFamily: "Poppins_600SemiBold",
-    fontSize: 14,
-    color: "#FFFFFF",
+    fontFamily: "Poppins_700Bold",
+    fontSize: 16,
+    color: cores.sobreBotao,
   },
 });

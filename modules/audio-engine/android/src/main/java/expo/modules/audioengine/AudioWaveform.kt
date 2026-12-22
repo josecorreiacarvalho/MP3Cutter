@@ -19,10 +19,39 @@ object AudioWaveform {
         inicioUs: Long = 0L,
         fimUs: Long = Long.MAX_VALUE,
         consumir: ((Short, Long, Int, Int) -> Unit)? = null
-            ): List<Double> {
+    ): List<Double> = extrairInterno(
+        context, uri, quantidade, calcularOndas, inicioUs, fimUs, consumir, null, null
+    )
 
+    // Mantém a API de exportação original e adiciona progresso apenas para as ondas.
+    fun extrairComProgresso(
+        context: Context,
+        uri: String,
+        quantidade: Int,
+        progressoOndas: (List<Double>) -> Unit,
+        cancelado: () -> Boolean
+    ): List<Double> = extrairInterno(
+        context, uri, quantidade, true, 0L, Long.MAX_VALUE, null, progressoOndas, cancelado
+    )
+
+    private fun extrairInterno(
+        context: Context,
+        uri: String,
+        quantidade: Int,
+        calcularOndas: Boolean,
+        inicioUs: Long,
+        fimUs: Long,
+        consumir: ((Short, Long, Int, Int) -> Unit)?,
+        progressoOndas: ((List<Double>) -> Unit)?,
+        cancelado: (() -> Boolean)?
+    ): List<Double> {
         val total = quantidade.coerceIn(20, 2000)
         val amplitudes = DoubleArray(total)
+
+        fun normalizar(): List<Double> {
+            val maior = amplitudes.maxOrNull() ?: 0.0
+            return amplitudes.map { if (maior > 0) it / maior else 0.0 }
+        }
 
         val somenteOndas = calcularOndas && consumir == null
 
@@ -82,6 +111,7 @@ object AudioWaveform {
             var saidaFinalizada = false
 
             var ultimoProgresso = SystemClock.elapsedRealtime()
+            var ultimaPublicacao = 0L
 
             var sampleRate = formato.getInteger(
                 MediaFormat.KEY_SAMPLE_RATE
@@ -92,10 +122,15 @@ object AudioWaveform {
             ).coerceAtLeast(1)
 
             while (!saidaFinalizada) {
+                if (cancelado?.invoke() == true) {
+                    throw java.util.concurrent.CancellationException("Análise substituída.")
+                }
 
                 var progresso = false
-
-                if (!entradaFinalizada) {
+                // Para a forma de onda, alimenta e drena o codec em lotes.
+                val lote = if (somenteOndas) 16 else 1
+                for (i in 0 until lote) {
+                    if (entradaFinalizada) break
 
                     val entrada = codec.dequeueInputBuffer(
                         if (somenteOndas) 0L else 10000L
@@ -139,196 +174,210 @@ object AudioWaveform {
                         }
 
                         progresso = true
+                    } else {
+                        break
                     }
                 }
 
-                val saida = codec.dequeueOutputBuffer(
-                    info,
-                    if (somenteOndas) {
-                        if (progresso) 0L else 1000L
-                    } else {
-                        10000L
-                    }
-                )
-
-                if (saida == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-
-                    val novoFormato = codec.outputFormat
-
-                    if (novoFormato.containsKey(
-                            MediaFormat.KEY_PCM_ENCODING
-                        )
-                    ) {
-                        require(
-                            novoFormato.getInteger(
-                                MediaFormat.KEY_PCM_ENCODING
-                            ) == 2
-                        ) {
-                            "PCM não suportado."
+                for (i in 0 until lote) {
+                    if (saidaFinalizada) break
+                    val saida = codec.dequeueOutputBuffer(
+                        info,
+                        if (somenteOndas) {
+                            if (i == 0 && !progresso) 1000L else 0L
+                        } else {
+                            10000L
                         }
-                    }
+                    )
+                    if (saida == MediaCodec.INFO_TRY_AGAIN_LATER) break
 
-                    sampleRate = novoFormato.getInteger(
-                        MediaFormat.KEY_SAMPLE_RATE
-                    ).coerceAtLeast(1)
+                    if (saida == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
 
-                    canais = novoFormato.getInteger(
-                        MediaFormat.KEY_CHANNEL_COUNT
-                    ).coerceAtLeast(1)
+                        val novoFormato = codec.outputFormat
 
-                    progresso = true
+                        if (novoFormato.containsKey(
+                                MediaFormat.KEY_PCM_ENCODING
+                            )
+                        ) {
+                            require(
+                                novoFormato.getInteger(
+                                    MediaFormat.KEY_PCM_ENCODING
+                                ) == 2
+                            ) {
+                                "PCM não suportado."
+                            }
+                        }
 
-                } else if (saida >= 0) {
+                        sampleRate = novoFormato.getInteger(
+                            MediaFormat.KEY_SAMPLE_RATE
+                        ).coerceAtLeast(1)
 
-                    val buffer = codec.getOutputBuffer(saida)
+                        canais = novoFormato.getInteger(
+                            MediaFormat.KEY_CHANNEL_COUNT
+                        ).coerceAtLeast(1)
 
-                    if (buffer != null && info.size > 0) {
+                        progresso = true
 
-                        buffer.position(info.offset)
-                        buffer.limit(info.offset + info.size)
-                        buffer.order(ByteOrder.LITTLE_ENDIAN)
+                    } else if (saida >= 0) {
 
-                        val amostras = buffer.asShortBuffer()
+                        val buffer = codec.getOutputBuffer(saida)
 
-                        if (somenteOndas && amostras.hasRemaining()) {
+                        if (buffer != null && info.size > 0) {
 
-                            val quantidadeAmostras =
-                                amostras.remaining()
+                            buffer.position(info.offset)
+                            buffer.limit(info.offset + info.size)
+                            buffer.order(ByteOrder.LITTLE_ENDIAN)
 
-                            val tempoInicial =
-                                info.presentationTimeUs
+                            val amostras = buffer.asShortBuffer()
 
-                            val tempoFinal =
-                                tempoInicial +
-                                    ((quantidadeAmostras - 1) / canais) *
-                                    1000000L / sampleRate
+                            if (somenteOndas && amostras.hasRemaining()) {
 
-                            val indiceInicial = (
-                                tempoInicial.toDouble() /
-                                    duracao * total
-                            ).toInt().coerceIn(0, total - 1)
+                                val quantidadeAmostras =
+                                    amostras.remaining()
 
-                            val indiceFinal = (
-                                tempoFinal.toDouble() /
-                                    duracao * total
-                            ).toInt().coerceIn(0, total - 1)
+                                val tempoInicial =
+                                    info.presentationTimeUs
 
-                            if (indiceInicial == indiceFinal) {
+                                val tempoFinal =
+                                    tempoInicial +
+                                        ((quantidadeAmostras - 1) / canais) *
+                                        1000000L / sampleRate
 
-                                var pico = 0
+                                val indiceInicial = (
+                                    tempoInicial.toDouble() /
+                                        duracao * total
+                                ).toInt().coerceIn(0, total - 1)
 
-                               val passo = canais * 8
+                                val indiceFinal = (
+                                    tempoFinal.toDouble() /
+                                        duracao * total
+                                ).toInt().coerceIn(0, total - 1)
 
-                                    while (amostras.hasRemaining()) {
-                                        val posicao = amostras.position()
+                                if (indiceInicial == indiceFinal) {
 
-                                        repeat(minOf(canais, amostras.remaining())) {
-                                            val valor = abs(amostras.get().toInt())
+                                    var pico = 0
 
-                                            if (valor > pico) {
-                                                pico = valor
+                                   val passo = canais * 8
+
+                                        while (amostras.hasRemaining()) {
+                                            val posicao = amostras.position()
+
+                                            repeat(minOf(canais, amostras.remaining())) {
+                                                val valor = abs(amostras.get().toInt())
+
+                                                if (valor > pico) {
+                                                    pico = valor
+                                                }
                                             }
+
+                                            amostras.position(
+                                                minOf(posicao + passo, amostras.limit())
+                                            )
                                         }
 
-                                        amostras.position(
-                                            minOf(posicao + passo, amostras.limit())
-                                        )
+                                    val amplitude = pico / 32768.0
+
+                                    if (
+                                        amplitude >
+                                        amplitudes[indiceInicial]
+                                    ) {
+                                        amplitudes[indiceInicial] =
+                                            amplitude
                                     }
 
-                                val amplitude = pico / 32768.0
+                                } else {
 
-                                if (
-                                    amplitude >
-                                    amplitudes[indiceInicial]
-                                ) {
-                                    amplitudes[indiceInicial] =
-                                        amplitude
+                                    var indiceAmostra = 0
+
+                                    while (amostras.hasRemaining()) {
+
+                                        val amplitude = abs(
+                                            amostras.get().toInt()
+                                        ) / 32768.0
+
+                                        val quadro =
+                                            indiceAmostra / canais
+
+                                        val tempo =
+                                            tempoInicial +
+                                                quadro * 1000000L /
+                                                sampleRate
+
+                                        val indice = (
+                                            tempo.toDouble() /
+                                                duracao * total
+                                        ).toInt().coerceIn(0, total - 1)
+
+                                        if (amplitude > amplitudes[indice]) {
+                                            amplitudes[indice] = amplitude
+                                        }
+
+                                        indiceAmostra++
+                                    }
                                 }
 
-                            } else {
+                            } else if (consumir != null) {
 
                                 var indiceAmostra = 0
 
                                 while (amostras.hasRemaining()) {
 
-                                    val amplitude = abs(
-                                        amostras.get().toInt()
-                                    ) / 32768.0
+                                    val amostra = amostras.get()
 
                                     val quadro =
                                         indiceAmostra / canais
 
                                     val tempo =
-                                        tempoInicial +
+                                        info.presentationTimeUs +
                                             quadro * 1000000L /
                                             sampleRate
 
-                                    val indice = (
-                                        tempo.toDouble() /
-                                            duracao * total
-                                    ).toInt().coerceIn(0, total - 1)
+                                    consumir.invoke(
+                                        amostra,
+                                        tempo,
+                                        sampleRate,
+                                        canais
+                                    )
 
-                                    if (amplitude > amplitudes[indice]) {
-                                        amplitudes[indice] = amplitude
+                                    if (calcularOndas) {
+
+                                        val amplitude =
+                                            abs(amostra.toInt()) / 32768.0
+
+                                        val indice = (
+                                            tempo.toDouble() /
+                                                duracao * total
+                                        ).toInt().coerceIn(0, total - 1)
+
+                                        if (amplitude > amplitudes[indice]) {
+                                            amplitudes[indice] = amplitude
+                                        }
                                     }
 
                                     indiceAmostra++
                                 }
                             }
+                        }
 
-                        } else if (consumir != null) {
+                       saidaFinalizada =
+                            (info.flags and
+                                MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0 ||
+                            info.presentationTimeUs >= fimUs
 
-                            var indiceAmostra = 0
+                        codec.releaseOutputBuffer(saida, false)
 
-                            while (amostras.hasRemaining()) {
+                        progresso = true
 
-                                val amostra = amostras.get()
-
-                                val quadro =
-                                    indiceAmostra / canais
-
-                                val tempo =
-                                    info.presentationTimeUs +
-                                        quadro * 1000000L /
-                                        sampleRate
-
-                                consumir.invoke(
-                                    amostra,
-                                    tempo,
-                                    sampleRate,
-                                    canais
-                                )
-
-                                if (calcularOndas) {
-
-                                    val amplitude =
-                                        abs(amostra.toInt()) / 32768.0
-
-                                    val indice = (
-                                        tempo.toDouble() /
-                                            duracao * total
-                                    ).toInt().coerceIn(0, total - 1)
-
-                                    if (amplitude > amplitudes[indice]) {
-                                        amplitudes[indice] = amplitude
-                                    }
-                                }
-
-                                indiceAmostra++
+                        // Publica a forma de onda verdadeira enquanto a leitura avança.
+                        if (somenteOndas && progressoOndas != null && info.size > 0) {
+                            val agora = SystemClock.elapsedRealtime()
+                            if (ultimaPublicacao == 0L || agora - ultimaPublicacao >= 150L) {
+                                ultimaPublicacao = agora
+                                progressoOndas.invoke(normalizar())
                             }
                         }
                     }
-
-                   saidaFinalizada =
-                        (info.flags and
-                            MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0 ||
-                        info.presentationTimeUs >= fimUs
-
-                    codec.releaseOutputBuffer(saida, false)
-
-                    progresso = true
                 }
-
                 if (progresso) {
 
                     ultimoProgresso =
@@ -342,11 +391,7 @@ object AudioWaveform {
                 }
             }
 
-            val maior = amplitudes.maxOrNull() ?: 0.0
-
-            return amplitudes.map {
-                if (maior > 0) it / maior else 0.0
-            }
+            return normalizar()
 
         } finally {
 

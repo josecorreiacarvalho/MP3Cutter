@@ -7,6 +7,24 @@ import {
   Poppins_600SemiBold,
   Poppins_700Bold,
 } from "@expo-google-fonts/poppins";
+import { TemaProvider, useTema } from "../tema";
+
+function Navegacao() {
+  const { tema, cores } = useTema();
+  return (
+    <>
+      <StatusBar style={tema === "claro" ? "dark" : "light"} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: cores.fundo },
+        }}
+      >
+        <Stack.Screen name="(tabs)" />
+      </Stack>
+    </>
+  );
+}
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -15,25 +33,11 @@ export default function RootLayout() {
     Poppins_600SemiBold,
     Poppins_700Bold,
   });
-
-  if (!fontsLoaded) {
-    return null;
-  }
+  if (!fontsLoaded) return null;
 
   return (
-    <>
-      <StatusBar style="light" />
-
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: {
-            backgroundColor: "#07111F",
-          },
-        }}
-      >
-        <Stack.Screen name="(tabs)" />
-      </Stack>
-    </>
+    <TemaProvider>
+      <Navegacao />
+    </TemaProvider>
   );
 }
